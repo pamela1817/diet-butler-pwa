@@ -1391,7 +1391,6 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
     if (provider === 'gemini' && state.settings.geminiKey) {
       const key = state.settings.geminiKey.trim();
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
       const contents = history.map((h) => ({
         role: h.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: h.content }],
@@ -1399,31 +1398,65 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       if (!contents.length || contents[contents.length - 1].parts[0].text !== userText) {
         contents.push({ role: 'user', parts: [{ text: userText }] });
       }
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': key,
-        },
-        body: JSON.stringify({
+      const res = await callGeminiGenerateContent(
+        key,
+        {
           systemInstruction: { parts: [{ text: sysPrompt }] },
           contents,
           generationConfig: { temperature: mode === 'recipe' ? 0.6 : 0.35 },
-        }),
-      });
-      if (!resp.ok) {
+        },
+        'Gemini 接口错误'
+      );
+      return res.text;
+    }
+
+    return null;
+  }
+
+  const GEMINI_FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+
+  async function callGeminiGenerateContent(apiKey, bodyObj, errPrefix = 'Gemini 接口错误') {
+    let lastDetail = '';
+    for (let round = 0; round < 2; round++) {
+      for (const model of GEMINI_FALLBACK_MODELS) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify(bodyObj),
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          const parts = data.candidates?.[0]?.content?.parts || [];
+          const text = parts.map((p) => p.text || '').join('').trim() || 'Gemini 未返回内容';
+          return { text, model };
+        }
         let detail = `状态码 ${resp.status}`;
         try {
           const errJson = await resp.json();
           if (errJson?.error?.message) detail = errJson.error.message;
         } catch {}
-        throw new Error(`Gemini 接口错误：${detail}`);
-      }
-      const data = await resp.json();
-      return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Gemini 未返回内容';
-    }
+        lastDetail = detail;
 
-    return null;
+        const isBusyOrMissing =
+          resp.status === 503 ||
+          resp.status === 429 ||
+          resp.status === 404 ||
+          /high demand|overloaded|unavailable|not found|no longer available/i.test(detail);
+
+        if (!isBusyOrMissing) {
+          throw new Error(`${errPrefix}：${detail}`);
+        }
+        // 当前模型高峰拥挤，自动切下一个备用 Gemini 模型
+      }
+      if (round === 0) {
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+    }
+    throw new Error(`${errPrefix}：Google 服务器当前高峰拥挤（${lastDetail}），请稍等几秒再试`);
   }
 
   // ==================== 5.5 手机截图 & 食物照识图引擎 ====================
@@ -1576,17 +1609,12 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
     if (cfg.provider === 'gemini') {
       const key = cfg.key.trim();
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
       const match = imageDataUrl.match(/^data:([^;]+);base64,(.+)$/);
       const mimeType = match ? match[1] : 'image/jpeg';
       const base64Data = match ? match[2] : imageDataUrl;
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': key,
-        },
-        body: JSON.stringify({
+      const res = await callGeminiGenerateContent(
+        key,
+        {
           systemInstruction: { parts: [{ text: sysPrompt }] },
           contents: [
             {
@@ -1598,18 +1626,10 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
             },
           ],
           generationConfig: { temperature: 0.3 },
-        }),
-      });
-      if (!resp.ok) {
-        let detail = `状态码 ${resp.status}`;
-        try {
-          const errJson = await resp.json();
-          if (errJson?.error?.message) detail = errJson.error.message;
-        } catch {}
-        throw new Error(`Gemini 识图接口错误：${detail}`);
-      }
-      const data = await resp.json();
-      return { text: data.candidates?.[0]?.content?.parts?.[0]?.text || 'Gemini 未返回内容', label: cfg.label };
+        },
+        'Gemini 识图接口错误'
+      );
+      return { text: res.text, label: `${cfg.label} (${res.model})` };
     }
 
     // OpenAI 兼容视觉接口（智谱 GLM-4V / 通义千问 VL / 自定义）

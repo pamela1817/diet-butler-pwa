@@ -1,4 +1,4 @@
-const CACHE_NAME = 'steady-diet-butler-v6';
+const CACHE_NAME = 'steady-diet-butler-v7';
 const ASSETS = [
   './',
   './index.html',
