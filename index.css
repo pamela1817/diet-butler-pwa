@@ -717,6 +717,22 @@ button {
   gap: 10px;
 }
 
+.freshness-alert {
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  background: var(--bg-amber-soft, #fff7e6);
+  border: 1px solid rgba(196, 127, 23, 0.35);
+  color: var(--ink);
+}
+
+.freshness-alert.danger {
+  background: var(--bg-danger-soft, #fdeeee);
+  border-color: rgba(198, 59, 46, 0.35);
+}
+
 .inv-item {
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -728,9 +744,52 @@ button {
   gap: 12px;
 }
 
+.inv-item.check {
+  border-color: rgba(198, 59, 46, 0.45);
+  background: linear-gradient(180deg, #fff9f8 0%, var(--bg-surface) 100%);
+}
+
+.inv-item.urgent {
+  border-color: rgba(196, 127, 23, 0.45);
+}
+
 .inv-item.out {
   opacity: 0.62;
   background: var(--bg-subtle);
+}
+
+.inv-fresh-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+.inv-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.inv-mini-btn {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle, #f6f3ee);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.inv-mini-btn:hover {
+  background: var(--brand-soft, #e6f2ec);
+  border-color: var(--brand);
+}
+
+.inv-mini-btn.danger {
+  color: var(--danger);
+  border-color: rgba(198, 59, 46, 0.35);
+  background: var(--bg-danger-soft, #fdeeee);
 }
 
 .inv-main {

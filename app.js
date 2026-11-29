@@ -164,14 +164,20 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return createInitialState();
-      const parsed = JSON.parse(raw);
       const base = createInitialState();
+      if (!raw) {
+        ensureInventoryFreshnessFields(base.inventory);
+        return base;
+      }
+      const parsed = JSON.parse(raw);
       const merged = Object.assign(base, parsed);
       merged.settings = Object.assign(base.settings, parsed.settings || {});
+      ensureInventoryFreshnessFields(merged.inventory);
       return merged;
     } catch {
-      return createInitialState();
+      const base = createInitialState();
+      ensureInventoryFreshnessFields(base.inventory);
+      return base;
     }
   }
 
@@ -305,7 +311,10 @@
         setSyncUI('ok', `✅ 已上传到私有云（${getTodayStr()} ${cloudCfg.lastSyncAt}），另一台设备打开即可自动同步！`);
         if (!silent) showToast('已同步到云端！');
       } else if (remoteState && remoteTs > localTs) {
-        state = Object.assign(createInitialState(), remoteState);
+        const base = createInitialState();
+        state = Object.assign(base, remoteState);
+        state.settings = Object.assign(base.settings, remoteState.settings || {});
+        ensureInventoryFreshnessFields(state.inventory);
         saveState(true);
         cloudCfg.lastSyncAt = getTimeStr();
         saveCloudCfg();
@@ -413,7 +422,206 @@
     );
   }
 
-  function adjustInventory(name, delta, unitOverride, catOverride, noteOverride) {
+  // ==================== 2.5 冰箱新鲜度自动测算与提醒引擎 ====================
+  function shiftDateStr(dateStr, deltaDays) {
+    const parts = (dateStr || getTodayStr()).split('-').map(Number);
+    const d = new Date(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + deltaDays);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function diffDaysFromStr(fromDateStr, toDateStr = getTodayStr()) {
+    if (!fromDateStr) return 0;
+    const [y1, m1, d1] = fromDateStr.split('-').map(Number);
+    const [y2, m2, d2] = toDateStr.split('-').map(Number);
+    const t1 = Date.UTC(y1, (m1 || 1) - 1, d1 || 1);
+    const t2 = Date.UTC(y2, (m2 || 1) - 1, d2 || 1);
+    return Math.round((t2 - t1) / 86400000);
+  }
+
+  function inferStorageMode(name, cat, note = '') {
+    const text = `${name || ''} ${note || ''}`;
+    if (/冷冻|急冻|速冻|丸子|冻品|冰冻/.test(text)) return 'frozen';
+    if (/煎饼|干面|面条|食用油|生抽|酱油|红薯|蜜薯|洋葱|大蒜|生姜/.test(text) || cat === 'condiment') return 'room';
+    return 'fridge';
+  }
+
+  function estimateShelfLifeDays(name = '', cat = 'veg', storage = 'fridge') {
+    const n = String(name || '');
+    if (storage === 'frozen') {
+      if (/虾|鱼|海鲜|鸡|猪|牛|肉|排骨/.test(n)) return 45;
+      return 60;
+    }
+    if (storage === 'room') {
+      if (/食用油|生抽|酱油|盐|醋|蚝油/.test(n) || cat === 'condiment') return 180;
+      if (/干面|面条|小米煎饼|煎饼|燕麦|杂粮|大米/.test(n)) return 21;
+      if (/洋葱|红薯|蜜薯|地瓜|土豆|南瓜/.test(n)) return 14;
+      if (/橘|苹果|梨/.test(n)) return 7;
+      if (/面包|馒头|米饭/.test(n)) return 2;
+      return 7;
+    }
+    // 冷藏保鲜层（fridge）智能天数
+    if (/鸡蛋|鸭蛋|鹌鹑蛋/.test(n)) return 21;
+    if (/鲜奶|巴氏/.test(n)) return 7;
+    if (/牛奶|酸奶/.test(n) || cat === 'dairy') return 10;
+    if (/虾|鱼|海鲜|蛤|贝|鱿鱼/.test(n)) return 2;
+    if (/鸡腿|鸡胸|鸡肉|猪|牛|羊|瘦肉|肉末|排骨|卤|火腿/.test(n)) return 3;
+    if (/豆腐|千张|豆干|豆皮|腐竹/.test(n)) return 3;
+    if (/菠菜|油麦菜|生菜|小白菜|上海青|香菜|豆芽|蘑菇|金针菇|香菇|茼蒿|空心菜/.test(n)) return 3;
+    if (/西葫芦|白菜|娃娃菜|西兰花|花菜|黄瓜|番茄|西红柿|辣椒|青椒|茄子|芹菜|韭菜/.test(n)) return 5;
+    if (/包菜|圆白菜|卷心菜|紫甘蓝|彩椒|胡萝卜|白萝卜|冬瓜/.test(n)) return 8;
+    if (/洋葱|红薯|蜜薯/.test(n)) return 14;
+    if (/芭乐|草莓|蓝莓|香蕉|桃|葡萄|车厘子/.test(n)) return 4;
+    if (/橘|橙|苹果|梨|柚/.test(n)) return 10;
+    if (/米饭|馒头|面包|贝果/.test(n)) return 3;
+    if (/煎饼|面条/.test(n)) return 14;
+    const fallback = { protein: 3, veg: 5, fruit: 5, dairy: 7, carb: 5, condiment: 90 };
+    return fallback[cat] || 5;
+  }
+
+  function ensureInventoryFreshnessFields(invList) {
+    if (!Array.isArray(invList)) return;
+    const today = getTodayStr();
+    for (const item of invList) {
+      if (!item.storage) {
+        item.storage = item.freshness === 'frozen' ? 'frozen' : inferStorageMode(item.name, item.cat, item.note);
+      }
+      if (!item.shelfLifeDays || isNaN(Number(item.shelfLifeDays))) {
+        item.shelfLifeDays = estimateShelfLifeDays(item.name, item.cat, item.storage);
+      }
+      if (!item.addedDate) {
+        // 兼容旧数据：若原本标了 priority，默认按已放 2 天计算，确保仍会优先提醒
+        const backDays = item.freshness === 'priority' ? Math.max(1, item.shelfLifeDays - 1) : 0;
+        item.addedDate = shiftDateStr(today, -backDays);
+      }
+    }
+  }
+
+  function getFreshnessInfo(item) {
+    const storageLabels = { fridge: '❄️ 冷藏', frozen: '🧊 冷冻', room: '🏠 常温' };
+    const storage = item.storage || inferStorageMode(item.name, item.cat, item.note);
+    const shelfLifeDays = Number(item.shelfLifeDays) || estimateShelfLifeDays(item.name, item.cat, storage);
+    const addedDate = item.addedDate || getTodayStr();
+    const daysStored = Math.max(0, diffDaysFromStr(addedDate, getTodayStr()));
+    const daysLeft = shelfLifeDays - daysStored;
+
+    if (item.qty <= 0) {
+      return {
+        level: 'out',
+        label: '已空/待补货',
+        badgeClass: 'red',
+        daysStored,
+        daysLeft,
+        shelfLifeDays,
+        addedDate,
+        storage,
+        storageLabel: storageLabels[storage] || '❄️ 冷藏',
+        priorityOrder: 5,
+        tip: '已清空',
+      };
+    }
+
+    if (daysLeft < 0) {
+      return {
+        level: 'check',
+        label: `⚠️ 已放${daysStored}天 · 请检查状态`,
+        badgeClass: 'red',
+        daysStored,
+        daysLeft,
+        shelfLifeDays,
+        addedDate,
+        storage,
+        storageLabel: storageLabels[storage] || '❄️ 冷藏',
+        priorityOrder: 0,
+        tip: `超出预计保鲜期 ${Math.abs(daysLeft)} 天，吃前请闻味、看表面，确认无发黏变质再食用`,
+      };
+    }
+
+    if (storage === 'frozen' && daysLeft > 7) {
+      return {
+        level: 'frozen',
+        label: `🧊 冷冻 · 剩${daysLeft}天`,
+        badgeClass: '',
+        daysStored,
+        daysLeft,
+        shelfLifeDays,
+        addedDate,
+        storage,
+        storageLabel: storageLabels[storage],
+        priorityOrder: 4,
+        tip: `已冷冻 ${daysStored} 天，状态稳定`,
+      };
+    }
+
+    if (daysLeft <= 1) {
+      return {
+        level: 'urgent',
+        label: daysLeft === 0 ? '🔥 今天到期 · 尽快食用' : '🔥 剩1天 · 尽快食用',
+        badgeClass: 'orange',
+        daysStored,
+        daysLeft,
+        shelfLifeDays,
+        addedDate,
+        storage,
+        storageLabel: storageLabels[storage] || '❄️ 冷藏',
+        priorityOrder: 1,
+        tip: '建议今明两天优先安排进餐，吃不完可转冷冻延长保鲜',
+      };
+    }
+
+    if (daysLeft <= 2 || daysStored / shelfLifeDays >= 0.65) {
+      return {
+        level: 'soon',
+        label: `⏰ 剩${daysLeft}天 · 优先消耗`,
+        badgeClass: 'orange',
+        daysStored,
+        daysLeft,
+        shelfLifeDays,
+        addedDate,
+        storage,
+        storageLabel: storageLabels[storage] || '❄️ 冷藏',
+        priorityOrder: 2,
+        tip: `已放 ${daysStored} 天，建议近 2 天优先消耗`,
+      };
+    }
+
+    return {
+      level: 'fresh',
+      label: `新鲜 · 剩${daysLeft}天`,
+      badgeClass: 'green',
+      daysStored,
+      daysLeft,
+      shelfLifeDays,
+      addedDate,
+      storage,
+      storageLabel: storageLabels[storage] || '❄️ 冷藏',
+      priorityOrder: 3,
+      tip: `已放 ${daysStored} 天，新鲜度良好`,
+    };
+  }
+
+  function getFreshnessAlerts() {
+    const checkItems = [];
+    const urgentItems = [];
+    const soonItems = [];
+    for (const item of state.inventory) {
+      if (item.qty <= 0) continue;
+      const info = getFreshnessInfo(item);
+      if (info.level === 'check') checkItems.push({ item, info });
+      else if (info.level === 'urgent') urgentItems.push({ item, info });
+      else if (info.level === 'soon') soonItems.push({ item, info });
+    }
+    return {
+      checkItems,
+      urgentItems,
+      soonItems,
+      allAlerts: [...checkItems, ...urgentItems, ...soonItems],
+    };
+  }
+
+  function adjustInventory(name, delta, unitOverride, catOverride, noteOverride, opts = {}) {
     const meta = findFoodMeta(name);
     const canonicalName = meta ? meta.name : name;
     let item = state.inventory.find((i) => i.name === canonicalName);
@@ -433,25 +641,48 @@
       finalDelta = Math.round(delta * (meta.gramsPerUnit || 100));
     }
 
+    const cat = catOverride || (item ? item.cat : (meta ? meta.cat : 'veg'));
+    const storage = opts.storage || (item && !opts.forceStorage ? item.storage : null) || inferStorageMode(canonicalName, cat, noteOverride || (meta ? meta.note : ''));
+    const shelfLifeDays = Number(opts.shelfLifeDays) || estimateShelfLifeDays(canonicalName, cat, storage);
+    const addedDate = opts.addedDate || getTodayStr();
+
     if (!item) {
       if (finalDelta <= 0) return null;
       item = {
         id: 'inv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name: canonicalName,
-        cat: catOverride || (meta ? meta.cat : 'veg'),
+        cat,
         qty: Math.max(0, +finalDelta.toFixed(1)),
         unit: targetUnit,
-        freshness: 'fresh',
+        freshness: storage === 'frozen' ? 'frozen' : 'fresh',
+        storage,
+        addedDate,
+        shelfLifeDays,
         note: noteOverride || (meta ? meta.note : '手动/语音入库'),
       };
       state.inventory.unshift(item);
-      return { name: canonicalName, delta: finalDelta, now: item.qty, unit: item.unit, created: true };
+      return { name: canonicalName, delta: finalDelta, now: item.qty, unit: item.unit, shelfLifeDays, storage, created: true };
     }
 
+    const wasEmpty = item.qty <= 0;
     item.qty = Math.max(0, +(item.qty + finalDelta).toFixed(1));
-    if (item.qty === 0) item.freshness = 'out';
-    else if (item.freshness === 'out') item.freshness = 'fresh';
-    return { name: canonicalName, delta: finalDelta, now: item.qty, unit: item.unit, created: false };
+    if (item.qty === 0) {
+      item.freshness = 'out';
+    } else {
+      // 新补货入库时自动刷新入库日期与保鲜期
+      if (finalDelta > 0) {
+        if (opts.storage) item.storage = opts.storage;
+        else if (!item.storage) item.storage = storage;
+        if (opts.addedDate || wasEmpty || finalDelta > 0) {
+          item.addedDate = addedDate;
+        }
+        if (opts.shelfLifeDays) item.shelfLifeDays = Number(opts.shelfLifeDays);
+        else if (!item.shelfLifeDays || opts.storage) item.shelfLifeDays = estimateShelfLifeDays(item.name, item.cat, item.storage);
+        if (noteOverride) item.note = noteOverride;
+      }
+      if (item.freshness === 'out') item.freshness = item.storage === 'frozen' ? 'frozen' : 'fresh';
+    }
+    return { name: canonicalName, delta: finalDelta, now: item.qty, unit: item.unit, shelfLifeDays: item.shelfLifeDays, storage: item.storage, created: false };
   }
 
   // ==================== 3. 核心看菜下碟动态食谱引擎 ====================
@@ -1035,7 +1266,10 @@
   function buildSystemPrompt(mode = 'chat') {
     const stockSummary = state.inventory
       .filter((i) => i.qty > 0)
-      .map((i) => `${i.name}:${i.qty}${i.unit}(${i.freshness})`)
+      .map((i) => {
+        const fi = getFreshnessInfo(i);
+        return `${i.name}:${i.qty}${i.unit}(${fi.label})`;
+      })
       .join('、');
     const outSummary = state.inventory
       .filter((i) => i.qty <= 0)
@@ -1655,22 +1889,40 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     setBar('valProtein', 'barProtein', totals.p, t.protein, 'protein');
     setBar('valCarb', 'barCarb', totals.c, t.carb, 'carb');
 
-    // 更新防低血糖安全条
+    // 更新防低血糖安全条 + 冰箱临期/需检查提醒
     const strip = $('safetyStrip');
     if (!strip) return;
     const meals = getTodayMeals();
     const lastGlucose = state.glucoses[0];
+    const alerts = getFreshnessAlerts();
+    let fridgeHintHtml = '';
+    if (alerts.checkItems.length > 0 || alerts.urgentItems.length > 0) {
+      const checkNames = alerts.checkItems.map((x) => `${x.item.name}(已放${x.info.daysStored}天请检查)`).join('、');
+      const urgentNames = alerts.urgentItems.map((x) => `${x.item.name}(${x.info.daysLeft === 0 ? '今天到期' : '剩1天'})`).join('、');
+      const parts = [];
+      if (checkNames) parts.push(`⚠️ 需检查状态：${checkNames}`);
+      if (urgentNames) parts.push(`🔥 尽快食用：${urgentNames}`);
+      fridgeHintHtml = `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,0.1);font-size:12.5px">🧊 <strong>冰箱新鲜度提醒</strong>：${escapeHtml(parts.join(' ｜ '))} <button type="button" class="inv-mini-btn" id="jumpFridgeAlertBtn" style="margin-left:4px">去冰箱查看</button></div>`;
+    }
+
     if (lastGlucose && lastGlucose.time.startsWith(getTodayStr()) && lastGlucose.value < 3.9) {
       strip.className = 'safety-strip danger';
-      strip.innerHTML = `<div><strong>⚠️ 今日低血糖警戒（${lastGlucose.value} mmol/L）</strong>：请务必按 15g 快糖原则处理并 15 分钟复测，今天绝对不要跳过任何一顿正餐。</div>`;
+      strip.innerHTML = `<div><strong>⚠️ 今日低血糖警戒（${lastGlucose.value} mmol/L）</strong>：请务必按 15g 快糖原则处理并 15 分钟复测，今天绝对不要跳过任何一顿正餐。${fridgeHintHtml}</div>`;
     } else if (meals.length === 0) {
       strip.className = 'safety-strip';
-      strip.innerHTML = `<div><strong>稳糖防漏餐提示</strong>：今天尚未记录进食。今早吃<strong>去皮蒸鸡腿</strong>时记得配约 50g 小米煎饼，避免空腹或纯肉吃到中午血糖偏低。</div>`;
+      strip.innerHTML = `<div><strong>稳糖防漏餐提示</strong>：今天尚未记录进食。今早吃<strong>去皮蒸鸡腿</strong>时记得配约 50g 小米煎饼，避免空腹或纯肉吃到中午血糖偏低。${fridgeHintHtml}</div>`;
     } else {
       const remainKcal = Math.max(0, t.kcal - totals.kcal);
       const last = meals[0];
       strip.className = 'safety-strip safe';
-      strip.innerHTML = `<div><strong>今日稳糖护航中</strong>：最近一餐 ${last.time}（${last.mealType}），今日还可安心吃约 <strong>${remainKcal} kcal</strong>；15:30 记得吃稳糖加餐切断长空腹。</div>`;
+      strip.innerHTML = `<div><strong>今日稳糖护航中</strong>：最近一餐 ${last.time}（${last.mealType}），今日还可安心吃约 <strong>${remainKcal} kcal</strong>；15:30 记得吃稳糖加餐切断长空腹。${fridgeHintHtml}</div>`;
+    }
+    if ($('jumpFridgeAlertBtn')) {
+      $('jumpFridgeAlertBtn').addEventListener('click', () => {
+        invFilter = 'alert';
+        document.querySelectorAll('[data-inv-filter]').forEach((p) => p.classList.toggle('active', p.dataset.invFilter === 'alert'));
+        switchTab('inventory');
+      });
     }
   }
 
@@ -1717,36 +1969,96 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
   function renderInventory() {
     const grid = $('inventoryGrid');
     if (!grid) return;
+    ensureInventoryFreshnessFields(state.inventory);
     const catLabels = { protein: '蛋白质', veg: '蔬菜', carb: '主食', dairy: '奶制品', fruit: '水果', condiment: '调料' };
-    const freshBadges = {
-      priority: '<span class="pill-tag orange">鲜菜优先</span>',
-      frozen: '<span class="pill-tag">冷冻</span>',
-      fresh: '<span class="pill-tag green">新鲜</span>',
-      out: '<span class="pill-tag red">已空/待补货</span>',
-    };
+    const alerts = getFreshnessAlerts();
 
-    const filtered = state.inventory.filter((i) => invFilter === 'all' || i.cat === invFilter);
+    // 更新顶部新鲜度提醒横幅
+    const alertBox = $('invFreshnessAlert');
+    if (alertBox) {
+      if (alerts.allAlerts.length > 0) {
+        alertBox.style.display = 'block';
+        alertBox.className = `freshness-alert ${alerts.checkItems.length > 0 ? 'danger' : ''}`;
+        const lines = [];
+        if (alerts.checkItems.length > 0) {
+          lines.push(`<div><strong>⚠️ 请检查状态（已超预计保鲜期）</strong>：${alerts.checkItems.map((x) => `${escapeHtml(x.item.name)}（已放${x.info.daysStored}天）`).join('、')} — 吃前请闻味、看表面，确认完好再吃或点下方清空。</div>`);
+        }
+        if (alerts.urgentItems.length > 0) {
+          lines.push(`<div><strong>🔥 尽快食用（今明到期）</strong>：${alerts.urgentItems.map((x) => `${escapeHtml(x.item.name)}（${x.info.daysLeft === 0 ? '今天到期' : '剩1天'}）`).join('、')} — 建议优先安排进餐，吃不完可点「转冷冻」。</div>`);
+        }
+        if (alerts.soonItems.length > 0) {
+          lines.push(`<div><strong>⏰ 建议优先消耗</strong>：${alerts.soonItems.map((x) => `${escapeHtml(x.item.name)}（剩${x.info.daysLeft}天）`).join('、')}</div>`);
+        }
+        alertBox.innerHTML = lines.join('');
+      } else {
+        alertBox.style.display = 'none';
+      }
+    }
+
+    // 更新筛选标签上的提醒角标
+    const alertPill = document.querySelector('[data-inv-filter="alert"]');
+    if (alertPill) {
+      alertPill.textContent = alerts.allAlerts.length > 0 ? `⏰ 临期/需检查 (${alerts.allAlerts.length})` : '⏰ 临期/需检查';
+    }
+
+    const withMeta = state.inventory.map((item) => ({ item, fi: getFreshnessInfo(item) }));
+    const filtered = withMeta
+      .filter(({ item, fi }) => {
+        if (invFilter === 'all') return true;
+        if (invFilter === 'alert') return item.qty > 0 && (fi.level === 'check' || fi.level === 'urgent' || fi.level === 'soon');
+        return item.cat === invFilter;
+      })
+      .sort((a, b) => a.fi.priorityOrder - b.fi.priorityOrder || a.fi.daysLeft - b.fi.daysLeft);
+
     const inStockCount = state.inventory.filter((i) => i.qty > 0).length;
     const sub = $('invSummaryText');
-    if (sub) sub.textContent = `当前有库存 ${inStockCount} 项（已剔除发芽土豆、已清空牛肉）`;
+    if (sub) {
+      sub.textContent = `当前有库存 ${inStockCount} 项 · 临期/需检查 ${alerts.allAlerts.length} 项（系统按入库日期自动测算新鲜度）`;
+    }
 
     if (!filtered.length) {
-      grid.innerHTML = `<div class="card" style="text-align:center;color:var(--ink-muted)">该分类暂无食材，可在对话里说“刚买了...”或点右上角添加。</div>`;
+      grid.innerHTML =
+        invFilter === 'alert'
+          ? `<div class="card" style="text-align:center;color:var(--brand)">✅ 太棒了！冰箱里目前没有临期或需要检查状态的食材。</div>`
+          : `<div class="card" style="text-align:center;color:var(--ink-muted)">该分类暂无食材，可在对话里说“刚买了...”或点右上角添加。</div>`;
       return;
     }
 
     grid.innerHTML = filtered
-      .map((item) => {
+      .map(({ item, fi }) => {
         const step = item.unit === 'g' || item.unit === 'ml' ? 50 : 1;
+        const cardCls = item.qty <= 0 ? 'out' : fi.level === 'check' ? 'check' : fi.level === 'urgent' ? 'urgent' : '';
+        const freshMetaHtml =
+          item.qty > 0
+            ? `<div class="inv-fresh-meta">${fi.storageLabel} · ${fi.addedDate} 入库（已放 ${fi.daysStored} 天 / 预计保鲜 ${fi.shelfLifeDays} 天）</div>`
+            : '';
+        const quickActionsHtml =
+          item.qty > 0
+            ? `<div class="inv-actions-row">
+                ${
+                  fi.level === 'check'
+                    ? `<button class="inv-mini-btn" type="button" data-inv-check-ok="${item.id}">✅ 检查完好（续2天）</button>
+                       <button class="inv-mini-btn danger" type="button" data-inv-discard="${item.id}">🗑️ 已变质清空</button>`
+                    : ''
+                }
+                ${
+                  fi.storage === 'frozen'
+                    ? `<button class="inv-mini-btn" type="button" data-inv-toggle-storage="${item.id}">❄️ 转冷藏解冻</button>`
+                    : `<button class="inv-mini-btn" type="button" data-inv-toggle-storage="${item.id}">🧊 转冷冻保鲜</button>`
+                }
+              </div>`
+            : '';
         return `
-          <div class="inv-item ${item.qty <= 0 ? 'out' : ''}">
+          <div class="inv-item ${cardCls}">
             <div class="inv-main">
               <div class="inv-name-row">
                 <span class="inv-name">${escapeHtml(item.name)}</span>
                 <span class="pill-tag">${catLabels[item.cat] || '食材'}</span>
-                ${freshBadges[item.qty <= 0 ? 'out' : item.freshness] || ''}
+                <span class="pill-tag ${fi.badgeClass}">${escapeHtml(fi.label)}</span>
               </div>
+              ${freshMetaHtml}
               <div class="inv-note">${escapeHtml(item.note || '')}</div>
+              ${quickActionsHtml}
             </div>
             <div class="qty-stepper">
               <button class="step-btn" data-inv-dec="${item.id}" data-step="${step}" aria-label="减少">−</button>
@@ -1765,6 +2077,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
         it.qty = Math.max(0, +(it.qty - step).toFixed(1));
         if (it.qty === 0) it.freshness = 'out';
         saveState();
+        renderMacroStrip();
         renderInventory();
         renderRecipes();
       });
@@ -1775,11 +2088,59 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
         const it = state.inventory.find((x) => x.id === b.dataset.invInc);
         if (!it) return;
         const step = parseFloat(b.dataset.step);
+        const wasEmpty = it.qty <= 0;
         it.qty = +(it.qty + step).toFixed(1);
-        if (it.freshness === 'out') it.freshness = 'fresh';
+        if (wasEmpty || it.freshness === 'out') {
+          it.freshness = it.storage === 'frozen' ? 'frozen' : 'fresh';
+          it.addedDate = getTodayStr();
+        }
         saveState();
+        renderMacroStrip();
         renderInventory();
         renderRecipes();
+      });
+    });
+
+    grid.querySelectorAll('[data-inv-check-ok]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = state.inventory.find((x) => x.id === b.dataset.invCheckOk);
+        if (!it) return;
+        const daysStored = Math.max(0, diffDaysFromStr(it.addedDate, getTodayStr()));
+        it.shelfLifeDays = daysStored + 2;
+        saveState();
+        renderMacroStrip();
+        renderInventory();
+        showToast(`已标记「${it.name}」状态完好，延长提醒 2 天，请尽快食用！`);
+      });
+    });
+
+    grid.querySelectorAll('[data-inv-discard]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = state.inventory.find((x) => x.id === b.dataset.invDiscard);
+        if (!it) return;
+        it.qty = 0;
+        it.freshness = 'out';
+        saveState();
+        renderMacroStrip();
+        renderInventory();
+        renderRecipes();
+        showToast(`已清空变质食材：${it.name}`);
+      });
+    });
+
+    grid.querySelectorAll('[data-inv-toggle-storage]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = state.inventory.find((x) => x.id === b.dataset.invToggleStorage);
+        if (!it) return;
+        const toFrozen = it.storage !== 'frozen';
+        it.storage = toFrozen ? 'frozen' : 'fridge';
+        it.freshness = toFrozen ? 'frozen' : 'fresh';
+        it.addedDate = getTodayStr();
+        it.shelfLifeDays = estimateShelfLifeDays(it.name, it.cat, it.storage);
+        saveState();
+        renderMacroStrip();
+        renderInventory();
+        showToast(toFrozen ? `已将「${it.name}」转入冷冻（保鲜期更新为 ${it.shelfLifeDays} 天）` : `已将「${it.name}」转入冷藏解冻（请 ${it.shelfLifeDays} 天内食用）`);
       });
     });
   }
@@ -2254,8 +2615,36 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       });
     });
 
-    // 手动添加食材弹窗
-    $('openAddInvBtn').addEventListener('click', () => $('addInvModal').classList.add('open'));
+    // 手动添加食材弹窗（自动测算保鲜天数）
+    const updateModalShelfEstimate = (autoStorage = false) => {
+      const name = ($('invNameInput')?.value || '').trim();
+      const cat = $('invCatInput')?.value || 'veg';
+      if (autoStorage && name && $('invStorageInput')) {
+        const meta = findFoodMeta(name);
+        if (meta && $('invCatInput')) $('invCatInput').value = meta.cat;
+        $('invStorageInput').value = inferStorageMode(name, meta ? meta.cat : cat);
+      }
+      const storage = $('invStorageInput')?.value || 'fridge';
+      const finalCat = $('invCatInput')?.value || cat;
+      const days = estimateShelfLifeDays(name, finalCat, storage);
+      if ($('invShelfDaysInput')) $('invShelfDaysInput').value = days;
+      if ($('invShelfHint')) {
+        const storageTxt = storage === 'frozen' ? '冷冻' : storage === 'room' ? '常温' : '冷藏';
+        $('invShelfHint').textContent = name
+          ? `自动测算：「${name}」${storageTxt}预计可保鲜 ${days} 天，临期前自动提醒食用，超期提醒检查状态`
+          : `当前默认（${storageTxt}）预计保鲜 ${days} 天，输入食材名后会自动精准测算`;
+      }
+    };
+
+    $('openAddInvBtn').addEventListener('click', () => {
+      if ($('invDateInput')) $('invDateInput').value = getTodayStr();
+      updateModalShelfEstimate(false);
+      $('addInvModal').classList.add('open');
+    });
+    if ($('invNameInput')) $('invNameInput').addEventListener('input', () => updateModalShelfEstimate(true));
+    if ($('invCatInput')) $('invCatInput').addEventListener('change', () => updateModalShelfEstimate(false));
+    if ($('invStorageInput')) $('invStorageInput').addEventListener('change', () => updateModalShelfEstimate(false));
+
     $('closeAddInvBtn').addEventListener('click', () => $('addInvModal').classList.remove('open'));
     $('addInvModal').addEventListener('click', (e) => {
       if (e.target === $('addInvModal')) $('addInvModal').classList.remove('open');
@@ -2266,14 +2655,18 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       const qty = parseFloat($('invQtyInput').value);
       const unit = $('invUnitInput').value;
       const cat = $('invCatInput').value;
+      const storage = $('invStorageInput') ? $('invStorageInput').value : 'fridge';
+      const addedDate = ($('invDateInput') && $('invDateInput').value) || getTodayStr();
+      const shelfLifeDays = ($('invShelfDaysInput') && parseInt($('invShelfDaysInput').value, 10)) || estimateShelfLifeDays(name, cat, storage);
       const note = $('invNoteInput').value.trim();
       if (!name || isNaN(qty) || qty <= 0) return showToast('请填写正确的食材名称和数量');
-      adjustInventory(name, qty, unit, cat, note);
+      const res = adjustInventory(name, qty, unit, cat, note, { storage, addedDate, shelfLifeDays, forceStorage: true });
       saveState();
       renderAll();
       $('addInvForm').reset();
       $('addInvModal').classList.remove('open');
-      showToast(`已入库：${name} +${qty}${unit}`);
+      const storageTxt = storage === 'frozen' ? '冷冻' : storage === 'room' ? '常温' : '冷藏';
+      showToast(`已入库：${res ? res.name : name} +${qty}${unit}（${storageTxt}预计保鲜 ${shelfLifeDays} 天）`);
     });
 
     // 食谱餐次与选项切换

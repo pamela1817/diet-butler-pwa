@@ -144,8 +144,11 @@
             <button id="openAddInvBtn" class="btn btn-primary btn-sm" type="button">+ 手动入库</button>
           </div>
 
+          <div id="invFreshnessAlert" class="freshness-alert" style="display:none"></div>
+
           <div class="filter-tabs" role="tablist">
             <button class="filter-pill active" data-inv-filter="all" type="button">全部</button>
+            <button class="filter-pill" data-inv-filter="alert" type="button">⏰ 临期/需检查</button>
             <button class="filter-pill" data-inv-filter="protein" type="button">蛋白质</button>
             <button class="filter-pill" data-inv-filter="veg" type="button">蔬菜</button>
             <button class="filter-pill" data-inv-filter="carb" type="button">主食</button>
@@ -488,7 +491,7 @@
             <option value="斤">斤（自动换算500g）</option>
           </select>
         </div>
-        <div class="field full">
+        <div class="field">
           <label for="invCatInput">分类</label>
           <select id="invCatInput" class="select">
             <option value="protein">蛋白质（肉蛋虾豆）</option>
@@ -497,6 +500,25 @@
             <option value="dairy">奶制品</option>
             <option value="fruit">水果</option>
           </select>
+        </div>
+        <div class="field">
+          <label for="invStorageInput">存放方式</label>
+          <select id="invStorageInput" class="select">
+            <option value="fridge">❄️ 冷藏（保鲜层）</option>
+            <option value="frozen">🧊 冷冻（急冻层）</option>
+            <option value="room">🏠 常温保存</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="invDateInput">入库日期</label>
+          <input id="invDateInput" class="input" type="date" />
+        </div>
+        <div class="field">
+          <label for="invShelfDaysInput">预计保鲜（天）</label>
+          <input id="invShelfDaysInput" class="input" type="number" min="1" max="365" placeholder="自动测算" />
+        </div>
+        <div class="field full">
+          <div id="invShelfHint" class="section-sub" style="margin-top:-4px">输入食材名后自动测算保鲜期，到期前会提醒优先食用或检查状态</div>
         </div>
         <div class="field full">
           <label for="invNoteInput">保存/食用备注（选填）</label>
