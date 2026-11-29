@@ -170,7 +170,7 @@
             </div>
             <div class="meal-selector">
               <button class="meal-opt" data-recipe-meal="breakfast" type="button">早餐</button>
-              <button class="meal-opt active" data-recipe-meal="lunch" type="button">律师便当</button>
+              <button class="meal-opt active" data-recipe-meal="lunch" type="button">🍱 律师便当（明日）</button>
               <button class="meal-opt" data-recipe-meal="snack" type="button">下午加餐</button>
               <button class="meal-opt" data-recipe-meal="dinner" type="button">晚餐</button>
             </div>
@@ -198,6 +198,16 @@
               </div>
             </div>
             <div id="todayMealList" class="log-list"></div>
+          </div>
+
+          <div id="tomorrowMealCard" class="card" style="display:none">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">🍱 明日已备便当（提前预记）</h2>
+                <p class="section-sub">今晚已扣冰箱库存，明天自动计入明日热量进度条，不占用今日额度</p>
+              </div>
+            </div>
+            <div id="tomorrowMealList" class="log-list"></div>
           </div>
 
           <div class="card">

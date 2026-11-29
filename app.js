@@ -2250,9 +2250,14 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
           <div class="recipe-tip">${escapeHtml(r.tip)}</div>
           ${
             r.kcal > 0
-              ? `<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
-                   <button class="btn btn-primary" data-adopt-recipe="${r.id}">✅ 照这个做（记入今日饮食并自动扣库存）</button>
-                 </div>`
+              ? currentRecipeMeal === 'lunch'
+                ? `<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+                     <button class="btn btn-primary" data-adopt-recipe="${r.id}" data-day-offset="1">🍱 备明天便当（记入明日午餐并扣库存）</button>
+                     <button class="btn btn-secondary btn-sm" data-adopt-recipe="${r.id}" data-day-offset="0">记入今日午餐</button>
+                   </div>`
+                : `<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+                     <button class="btn btn-primary" data-adopt-recipe="${r.id}" data-day-offset="0">✅ 照这个做（记入今日饮食并自动扣库存）</button>
+                   </div>`
               : ''
           }
         </article>`
@@ -2260,16 +2265,27 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       .join('');
 
     container.querySelectorAll('[data-adopt-recipe]').forEach((btn) => {
-      btn.addEventListener('click', () => adoptRecipeById(currentRecipeMeal, btn.dataset.adoptRecipe));
+      btn.addEventListener('click', () => {
+        const offset = parseInt(btn.dataset.dayOffset || (currentRecipeMeal === 'lunch' ? '1' : '0'), 10);
+        adoptRecipeById(currentRecipeMeal, btn.dataset.adoptRecipe, offset);
+      });
     });
   }
 
-  function adoptRecipeById(mealTypeKey, recipeId) {
+  function adoptRecipeById(mealTypeKey, recipeId, dayOffset = null) {
     const recs = generateRecipes(mealTypeKey);
     const rec = recs.find((r) => r.id === recipeId);
     if (!rec || rec.kcal <= 0) return;
 
-    const mealLabelMap = { breakfast: '早餐', lunch: '午餐', snack: '下午加餐', dinner: '晚餐' };
+    const effectiveOffset = dayOffset !== null ? dayOffset : (mealTypeKey === 'lunch' ? 1 : 0);
+    const isTomorrow = effectiveOffset === 1;
+    const targetDate = shiftDateStr(getTodayStr(), effectiveOffset);
+    const mealLabelMap = {
+      breakfast: '早餐',
+      lunch: isTomorrow ? '明日律师便当' : '午餐',
+      snack: '下午加餐',
+      dinner: '晚餐',
+    };
     const deductedNames = [];
     for (const item of rec.items) {
       if (item.deduct) {
@@ -2280,8 +2296,8 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
     state.meals.unshift({
       id: 'meal_' + Date.now(),
-      date: getTodayStr(),
-      time: getTimeStr(),
+      date: targetDate,
+      time: isTomorrow ? '明日午餐（提前备餐）' : getTimeStr(),
       mealType: mealLabelMap[mealTypeKey] || '正餐',
       summary: rec.title,
       kcal: rec.kcal,
@@ -2294,13 +2310,15 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       id: 'm_adopt_' + Date.now(),
       role: 'bot',
       time: getTimeStr(),
-      text: `✅ 已采纳【${rec.title}】并记入今日${mealLabelMap[mealTypeKey] || '正餐'}（${rec.kcal} kcal｜蛋白 ${rec.p}g｜碳水 ${rec.c}g）。\n🧊 冰箱库存已自动扣减：${deductedNames.join('，')}`,
-      tags: ['已记入饮食', '库存已扣减'],
+      text: isTomorrow
+        ? `🍱 已备好明日便当【${rec.title}】并预记入明日（${targetDate}）午餐（${rec.kcal} kcal｜蛋白 ${rec.p}g｜碳水 ${rec.c}g），不占用今日热量额度！\n🧊 冰箱库存已实时扣减：${deductedNames.join('，')}`
+        : `✅ 已采纳【${rec.title}】并记入今日${mealLabelMap[mealTypeKey] || '正餐'}（${rec.kcal} kcal｜蛋白 ${rec.p}g｜碳水 ${rec.c}g）。\n🧊 冰箱库存已自动扣减：${deductedNames.join('，')}`,
+      tags: isTomorrow ? ['已预记明日便当', '不占今日热量', '库存已扣减'] : ['已记入饮食', '库存已扣减'],
     });
 
     saveState();
     renderAll();
-    showToast('已记入今日饮食并自动扣减库存！');
+    showToast(isTomorrow ? '已预记为明日午餐并扣减冰箱库存（不占今日热量）！' : '已记入今日饮食并自动扣减库存！');
   }
 
   function renderLogs() {
@@ -2332,6 +2350,42 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
             saveState();
             renderAll();
             showToast('已删除该条饮食记录');
+          });
+        });
+      }
+    }
+
+    // 明日已备便当 / 提前预记列表
+    const tomorrowCard = $('tomorrowMealCard');
+    const tomorrowList = $('tomorrowMealList');
+    const tomorrowDate = shiftDateStr(getTodayStr(), 1);
+    const tomorrowMeals = state.meals.filter((m) => m.date === tomorrowDate);
+    if (tomorrowCard && tomorrowList) {
+      if (!tomorrowMeals.length) {
+        tomorrowCard.style.display = 'none';
+      } else {
+        tomorrowCard.style.display = 'block';
+        tomorrowList.innerHTML = tomorrowMeals
+          .map(
+            (m) => `
+            <div class="log-row">
+              <div>
+                <div class="log-title"><span class="pill-tag orange">${escapeHtml(m.mealType)}</span> ${escapeHtml(m.summary)}</div>
+                <div class="log-sub">${m.date} · ${escapeHtml(m.time)} · 蛋白 ${m.p}g · 碳水 ${m.c}g · 脂肪 ${m.f}g</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="log-num">${m.kcal} kcal</div>
+                <button class="btn btn-danger-ghost btn-sm" data-del-meal="${m.id}">删</button>
+              </div>
+            </div>`
+          )
+          .join('');
+        tomorrowList.querySelectorAll('[data-del-meal]').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.meals = state.meals.filter((x) => x.id !== b.dataset.delMeal);
+            saveState();
+            renderAll();
+            showToast('已删除该条明日预记');
           });
         });
       }
@@ -2455,7 +2509,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       return;
     }
 
-    const mealMap = { breakfast: '早餐', lunch: '律师工作日干爽便当（午餐）', snack: '下午15:30防低血糖稳糖加餐', dinner: '晚餐（可顺手多备一份明日便当）' };
+    const mealMap = { breakfast: '早餐', lunch: '明日律师工作日干爽便当（今晚提前备菜、明天带去律所微波复热吃的午餐）', snack: '下午15:30防低血糖稳糖加餐', dinner: '晚餐（可顺手多备一份明日便当）' };
     const prompt = `请根据我冰箱当前剩余库存，为我定制【${mealMap[currentRecipeMeal] || '正餐'}】食谱。` +
       `干爽无汤模式：${state.settings.bentoDryMode ? '必须干爽无汤、适合微波复热' : '常规即可'}；` +
       `优先消耗临期鲜菜：${state.settings.priorityFresh ? '是' : '否'}；` +
