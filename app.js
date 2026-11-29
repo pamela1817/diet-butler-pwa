@@ -1533,10 +1533,13 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       };
     }
     if (vp === 'gemini' && (s.visionKey || s.geminiKey)) {
+      const vk = (s.visionKey || '').trim();
+      const gk = (s.geminiKey || '').trim();
+      const chosenKey = vk.startsWith('AIza') ? vk : (gk || vk);
       return {
         provider: 'gemini',
         label: 'Gemini 识图',
-        key: (s.visionKey || s.geminiKey).trim(),
+        key: chosenKey,
       };
     }
     // 若用户未单独配识图，但主引擎已配了 Gemini，自动复用 Gemini 识图
