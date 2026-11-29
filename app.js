@@ -1390,8 +1390,8 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     }
 
     if (provider === 'gemini' && state.settings.geminiKey) {
-      const key = encodeURIComponent(state.settings.geminiKey.trim());
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`;
+      const key = state.settings.geminiKey.trim();
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
       const contents = history.map((h) => ({
         role: h.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: h.content }],
@@ -1401,7 +1401,10 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       }
       const resp = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key,
+        },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: sysPrompt }] },
           contents,
@@ -1535,7 +1538,8 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     if (vp === 'gemini' && (s.visionKey || s.geminiKey)) {
       const vk = (s.visionKey || '').trim();
       const gk = (s.geminiKey || '').trim();
-      const chosenKey = vk.startsWith('AIza') ? vk : (gk || vk);
+      const isGeminiKey = (k) => k.startsWith('AQ.') || k.startsWith('AIza');
+      const chosenKey = isGeminiKey(vk) ? vk : (isGeminiKey(gk) ? gk : (vk || gk));
       return {
         provider: 'gemini',
         label: 'Gemini 识图',
@@ -1571,14 +1575,17 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     const promptText = userText || '请识别这张图片：如果是买菜订单/小票请提取食材入库，如果是食物/营养成分表请估算热量记餐，如果是体重或血糖截图请帮我记录。';
 
     if (cfg.provider === 'gemini') {
-      const key = encodeURIComponent(cfg.key);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`;
+      const key = cfg.key.trim();
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
       const match = imageDataUrl.match(/^data:([^;]+);base64,(.+)$/);
       const mimeType = match ? match[1] : 'image/jpeg';
       const base64Data = match ? match[2] : imageDataUrl;
       const resp = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key,
+        },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: sysPrompt }] },
           contents: [
