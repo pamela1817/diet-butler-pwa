@@ -1161,6 +1161,11 @@ button {
     padding: 18px 14px;
     border-right: 1px solid var(--border);
     flex-shrink: 0;
+    position: sticky;
+    top: 63px;
+    align-self: flex-start;
+    height: calc(100dvh - 63px);
+    overflow-y: auto;
   }
 
   .desktop-nav .nav-btn {
