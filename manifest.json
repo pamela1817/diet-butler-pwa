@@ -1,0 +1,18 @@
+{
+  "name": "稳糖食谱管家 · 专属减脂库存轻应用",
+  "short_name": "稳糖管家",
+  "description": "一句话管冰箱库存、算生熟重热量、防低血糖与定制律师干爽便当的专属 AI 轻应用",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#2C6349",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

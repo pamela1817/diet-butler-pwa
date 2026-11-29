@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2C6349" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="稳糖管家" />
+  <meta name="description" content="专属稳糖减脂与冰箱库存食谱轻应用：一句话入库扣库存、精准算热量与蛋白质、防低血糖护航、定制律师干爽便当。" />
+  <title>稳糖食谱管家 · 专属减脂库存轻应用</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./index.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20c4.5 0 8-3.5 8-8H4c0 4.5 3.5 8 8 8Z" />
+            <path d="M12 4c-2.5 1-4 3.5-3.5 6.5 2.5-.2 5-2 5.5-5" />
+            <path d="M13 10.5c1.8-1.5 4.2-1.8 6-0.5-.8 2.2-2.8 3.5-5.2 3.5" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>稳糖食谱管家</h1>
+          <p>83.0kg → 80.0kg · 稳血糖 · 律师干爽便当</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+        <button id="syncBadge" class="engine-badge" type="button" title="手机与电脑自动云同步状态（点击同步或设置）">
+          <span id="syncDot" class="status-dot" style="background:var(--ink-muted)"></span>
+          <span id="syncLabel">未云同步</span>
+        </button>
+        <button id="engineBadge" class="engine-badge" type="button" title="切换本地引擎或接入 DeepSeek / Gemini API">
+          <span id="engineDot" class="status-dot"></span>
+          <span id="engineLabel">本地智能引擎</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <!-- Desktop Sidebar Navigation -->
+      <aside class="desktop-nav" aria-label="主导航">
+        <button class="nav-btn active" data-tab="chat" type="button">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <span>一句话管家</span>
+        </button>
+        <button class="nav-btn" data-tab="inventory" type="button">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="8" y1="6" x2="8" y2="6.01"/><line x1="8" y1="14" x2="8" y2="16"/></svg>
+          </span>
+          <span>冰箱库存</span>
+        </button>
+        <button class="nav-btn" data-tab="recipes" type="button">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+          </span>
+          <span>看菜下碟</span>
+        </button>
+        <button class="nav-btn" data-tab="logs" type="button">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </span>
+          <span>饮食与体征</span>
+        </button>
+        <button class="nav-btn" data-tab="settings" type="button">
+          <span class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </span>
+          <span>AI与备份</span>
+        </button>
+      </aside>
+
+      <!-- Main Viewport -->
+      <main class="main-content">
+        <!-- Global Daily Macro Strip -->
+        <section class="macro-strip" aria-label="今日营养进度">
+          <div class="macro-cell">
+            <div class="macro-label"><span>热量</span><span>kcal</span></div>
+            <div id="valKcal" class="macro-val">0 <span class="macro-target">/ 1600</span></div>
+            <div class="progress-track"><div id="barKcal" class="progress-fill" style="width:0%"></div></div>
+          </div>
+          <div class="macro-cell">
+            <div class="macro-label"><span>蛋白质</span><span>g</span></div>
+            <div id="valProtein" class="macro-val">0 <span class="macro-target">/ 108</span></div>
+            <div class="progress-track"><div id="barProtein" class="progress-fill protein" style="width:0%"></div></div>
+          </div>
+          <div class="macro-cell">
+            <div class="macro-label"><span>碳水</span><span>g</span></div>
+            <div id="valCarb" class="macro-val">0 <span class="macro-target">/ 165</span></div>
+            <div class="progress-track"><div id="barCarb" class="progress-fill carb" style="width:0%"></div></div>
+          </div>
+        </section>
+
+        <!-- Anti-Hypoglycemia Status Banner -->
+        <div id="safetyStrip" class="safety-strip"></div>
+
+        <!-- TAB 1: 一句话管家 -->
+        <section id="panel-chat" class="tab-panel active">
+          <div class="chat-workspace">
+            <div class="quick-chips" aria-label="快捷指令">
+              <button class="chip-btn" type="button" data-quick-msg="早上吃了1个去皮蒸鸡腿，50g小米煎饼，200ml牛奶，1个彩椒">🍗 记今早蒸鸡腿餐</button>
+              <button class="chip-btn" type="button" data-quick-msg="用现有包菜帮我配今晚和明天律所便当">🥬 配包菜便当</button>
+              <button class="chip-btn" type="button" data-quick-msg="刚买了20个鸡蛋、300g猪梅花肉">🛒 示例：买菜入库</button>
+              <button class="chip-btn" type="button" data-quick-msg="晨重 82.8 空腹已排便">⚖️ 记标准晨重</button>
+              <button class="chip-btn" type="button" data-quick-msg="餐前血糖 4.9">🩸 记指尖血糖</button>
+            </div>
+
+            <div id="chatFeed" class="chat-feed" aria-live="polite"></div>
+
+            <div class="chat-composer">
+              <textarea id="chatInput" rows="1" placeholder="说句话就行：如“买了20个鸡蛋” / “吃了1个蒸鸡腿和50g煎饼” / “明天便当吃什么”"></textarea>
+              <button id="sendBtn" class="send-btn" type="button">发送</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: 冰箱库存 -->
+        <section id="panel-inventory" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">家里冰箱与常备库存</h2>
+              <p id="invSummaryText" class="section-sub"></p>
+            </div>
+            <button id="openAddInvBtn" class="btn btn-primary btn-sm" type="button">+ 手动入库</button>
+          </div>
+
+          <div class="filter-tabs" role="tablist">
+            <button class="filter-pill active" data-inv-filter="all" type="button">全部</button>
+            <button class="filter-pill" data-inv-filter="protein" type="button">蛋白质</button>
+            <button class="filter-pill" data-inv-filter="veg" type="button">蔬菜</button>
+            <button class="filter-pill" data-inv-filter="carb" type="button">主食</button>
+            <button class="filter-pill" data-inv-filter="dairy" type="button">奶制品</button>
+            <button class="filter-pill" data-inv-filter="fruit" type="button">水果</button>
+          </div>
+
+          <div id="inventoryGrid" class="inventory-grid"></div>
+        </section>
+
+        <!-- TAB 3: 看菜下碟 -->
+        <section id="panel-recipes" class="tab-panel section-stack">
+          <div class="card recipe-controls">
+            <div class="section-head" style="margin-bottom:0">
+              <div>
+                <h2 class="section-title">按现有库存实时定制食谱</h2>
+                <p class="section-sub">自动避开已清空的牛肉与发芽土豆，优先用包菜、鸡腿与鲜菜</p>
+              </div>
+            </div>
+            <div class="meal-selector">
+              <button class="meal-opt" data-recipe-meal="breakfast" type="button">早餐</button>
+              <button class="meal-opt active" data-recipe-meal="lunch" type="button">律师便当</button>
+              <button class="meal-opt" data-recipe-meal="snack" type="button">下午加餐</button>
+              <button class="meal-opt" data-recipe-meal="dinner" type="button">晚餐</button>
+            </div>
+            <div class="toggle-row">
+              <label class="toggle-label"><input id="optDryMode" type="checkbox" checked /> 干爽带饭（无汤/耐复热）</label>
+              <label class="toggle-label"><input id="optPriorityFresh" type="checkbox" checked /> 优先消耗临期鲜菜</label>
+              <label class="toggle-label"><input id="optWholePepper" type="checkbox" checked /> 带整颗生彩椒（不切开）</label>
+            </div>
+            <div>
+              <button id="aiRecipeBtn" class="btn btn-warm" style="width:100%" type="button">✨ 让 DeepSeek / Gemini 按现有冰箱定制创意食谱</button>
+            </div>
+          </div>
+
+          <div id="aiRecipeOutput" class="section-stack" style="display:none"></div>
+          <div id="recipeList" class="section-stack"></div>
+        </section>
+
+        <!-- TAB 4: 饮食与体征 -->
+        <section id="panel-logs" class="tab-panel section-stack">
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">今日饮食明细</h2>
+                <p class="section-sub">每日参考目标：1550-1650 kcal · 蛋白 100-115g · 碳水 155-175g</p>
+              </div>
+            </div>
+            <div id="todayMealList" class="log-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">标准晨重记录</h2>
+                <p class="section-sub">规则：早晨起床 + 上厕所后 + 未喝水未进食（第一阶段目标 80.0kg）</p>
+              </div>
+            </div>
+            <form id="weightForm" class="form-grid" style="margin-bottom:14px">
+              <div class="field">
+                <label for="weightValInput">体重 (kg)</label>
+                <input id="weightValInput" class="input" type="number" step="0.1" placeholder="例如 82.8" required />
+              </div>
+              <div class="field">
+                <label for="weightStdInput">称重条件</label>
+                <select id="weightStdInput" class="select">
+                  <option value="yes">标准晨重（空腹排便后）</option>
+                  <option value="no">非标准（未排便/已饮水进食）</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label for="weightNoteInput">备注（如生理期/前晚运动）</label>
+                <input id="weightNoteInput" class="input" type="text" placeholder="选填，例如：昨晚椭圆机40分钟" />
+              </div>
+              <div class="field full">
+                <button class="btn btn-primary" type="submit">保存体重记录</button>
+              </div>
+            </form>
+            <div id="weightLogList" class="log-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">鱼跃指尖血糖与低血糖台账</h2>
+                <p class="section-sub">低于 3.9 mmol/L 时请立即补 15g 快糖，15 分钟后复测</p>
+              </div>
+            </div>
+            <form id="glucoseForm" class="form-grid" style="margin-bottom:14px">
+              <div class="field">
+                <label for="glucoseValInput">血糖数值 (mmol/L)</label>
+                <input id="glucoseValInput" class="input" type="number" step="0.1" placeholder="例如 4.9" required />
+              </div>
+              <div class="field">
+                <label for="glucoseTypeInput">测量场景</label>
+                <select id="glucoseTypeInput" class="select">
+                  <option value="空腹指尖">空腹指尖</option>
+                  <option value="餐前指尖">餐前指尖</option>
+                  <option value="餐后2h指尖">餐后2小时指尖</option>
+                  <option value="疑似低血糖">出现头晕手抖/疑似低血糖</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label for="glucoseSymptomInput">当时状态 / 距上餐时间</label>
+                <input id="glucoseSymptomInput" class="input" type="text" placeholder="例如：午餐后4小时，无不适 / 有轻微手抖" />
+              </div>
+              <div class="field full">
+                <button class="btn btn-warm" type="submit">保存血糖记录</button>
+              </div>
+            </form>
+            <div id="glucoseLogList" class="log-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: AI 与备份设置 -->
+        <section id="panel-settings" class="tab-panel section-stack">
+          <div class="card section-stack">
+            <div class="section-head" style="margin-bottom:0">
+              <div>
+                <h2 class="section-title">AI 大模型接入（可选，不填也能用！）</h2>
+                <p class="section-sub">密钥仅保存在你自己的手机浏览器里，绝不上传第三方服务器</p>
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <h4>大白话科普：什么是 API Key？</h4>
+              <p style="margin:0">你在手机 App 里直接跟 DeepSeek 或 Gemini 聊天，是“进店堂食”；而 <strong>API Key</strong> 就像一把“专属外卖通行钥匙”——把它填进咱们这个轻应用里，它就能帮你把冰箱库存和健康档案自动发给 DeepSeek / Gemini 来定制菜谱。它<strong>不需要开月度会员</strong>，按字数极低价计费（日常用 DeepSeek 10块钱能用大半年，Gemini 在 Google AI Studio 甚至有免费额度）。</p>
+            </div>
+
+            <div class="form-grid">
+              <div class="field full">
+                <label for="settingProvider">当前智能引擎</label>
+                <select id="settingProvider" class="select">
+                  <option value="local">内置本地智能引擎（免费免配置，已开箱即用）</option>
+                  <option value="deepseek">DeepSeek-Chat（强烈推荐：国内直连最稳）</option>
+                  <option value="gemini">Google Gemini 2.5 Flash（需可访问谷歌网络）</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label for="settingDeepseekKey">DeepSeek API Key（以 sk- 开头）</label>
+                <input id="settingDeepseekKey" class="input" type="password" placeholder="选填：粘贴从 platform.deepseek.com 创建的 sk-... 密钥" />
+              </div>
+              <div class="field full">
+                <label for="settingGeminiKey">Gemini API Key（以 AIza 开头）</label>
+                <input id="settingGeminiKey" class="input" type="password" placeholder="选填：粘贴从 aistudio.google.com 获取的 AIza... 密钥" />
+              </div>
+              <div class="field full" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:10px">
+                <button id="saveSettingsBtn" class="btn btn-primary" style="flex:1" type="button">保存引擎配置</button>
+                <button id="testApiBtn" class="btn btn-warm" style="flex:1" type="button">🔌 一键测试 API 连通性</button>
+              </div>
+              <div class="field full">
+                <div id="apiTestStatus" class="section-sub" style="min-height:18px"></div>
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <h4>怎么获取 DeepSeek API Key？（国内直连，2分钟搞定）</h4>
+              <ol>
+                <li>电脑或手机浏览器打开 <span class="code-inline">platform.deepseek.com</span> 并登录你的 DeepSeek 账号。</li>
+                <li>点左侧「充值」，充 <strong>5 元或 10 元</strong>（按次扣费，日常记录和配餐通常一个月只花几毛钱）。</li>
+                <li>点左侧「API keys」→ 点「创建 API key」→ 给它起名“减脂管家”→ 复制那串 <span class="code-inline">sk-</span> 开头的字符粘贴到上面即可！</li>
+              </ol>
+            </div>
+
+            <div class="guide-box">
+              <h4>怎么获取 Gemini API Key？（有免费额度）</h4>
+              <ol>
+                <li>浏览器打开 <span class="code-inline">aistudio.google.com</span> 登录谷歌账号。</li>
+                <li>点左上角「Get API key」→「Create API key」→ 复制 <span class="code-inline">AIza</span> 开头的字符粘贴到上面即可。</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="card section-stack">
+            <div class="section-head" style="margin-bottom:0">
+              <div>
+                <h2 class="section-title">☁️ 手机 + 电脑自动云同步（永久免费）</h2>
+                <p class="section-sub">数据加密存在你自己的 GitHub 私有云空间，永不休眠、不花钱；手机买菜记账，电脑打开自动出现</p>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field full">
+                <label for="settingCloudToken">GitHub 同步令牌（只需勾选 gist 权限）</label>
+                <input id="settingCloudToken" class="input" type="password" placeholder="粘贴 ghp_... 开头的 GitHub 令牌（手机和电脑填同一串即可自动配对）" />
+              </div>
+              <div class="field full">
+                <label class="toggle-label"><input id="settingAutoSync" type="checkbox" checked /> 每次买菜、记餐、称重后自动同步到云端（推荐开启）</label>
+              </div>
+              <div class="field full" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:10px">
+                <button id="saveCloudSyncBtn" class="btn btn-primary" style="flex:1" type="button">☁️ 开启并立即云同步</button>
+                <button id="syncNowBtn" class="btn btn-secondary" style="flex:1" type="button">🔄 手动刷新同步</button>
+              </div>
+              <div class="field full">
+                <div id="cloudSyncStatus" class="section-sub" style="min-height:18px">当前仅保存在本机浏览器。填入令牌后即可实现手机与电脑自动同步。</div>
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <h4>1 分钟获取 GitHub 私有同步令牌（手机/电脑通用）</h4>
+              <ol>
+                <li>登录 GitHub 后打开 <span class="code-inline">github.com/settings/tokens/new</span>。</li>
+                <li>Note 填“稳糖管家同步”，Expiration 选 <strong>No expiration</strong>（永不过期）。</li>
+                <li>下面权限列表里<strong>只勾选 <span class="code-inline">gist</span> 这 1 项</strong>，拉到最底点「Generate token」，复制 <span class="code-inline">ghp_</span> 开头字符。</li>
+                <li>在电脑和手机的这个页面粘贴<strong>同一串字符</strong>点「开启并立即云同步」，两台设备会自动发现同一份私有云存档，实时互通！</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="card section-stack">
+            <div class="section-head" style="margin-bottom:0">
+              <div>
+                <h2 class="section-title">本地文件备份与重置</h2>
+                <p class="section-sub">也可随时导出 JSON 文件留作本地长期归档</p>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px">
+              <button id="exportDataBtn" class="btn btn-secondary" type="button">📤 导出 JSON 备份</button>
+              <label class="btn btn-secondary" style="cursor:pointer">
+                📥 导入恢复备份
+                <input id="importDataInput" type="file" accept="application/json" style="display:none" />
+              </label>
+              <button id="resetDataBtn" class="btn btn-danger-ghost" type="button">重置为初始库存</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Mobile Navigation -->
+    <nav class="mobile-nav" aria-label="底部导航">
+      <button class="nav-btn active" data-tab="chat" type="button">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </span>
+        <span>管家</span>
+      </button>
+      <button class="nav-btn" data-tab="inventory" type="button">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="8" y1="6" x2="8" y2="6.01"/><line x1="8" y1="14" x2="8" y2="16"/></svg>
+        </span>
+        <span>冰箱</span>
+      </button>
+      <button class="nav-btn" data-tab="recipes" type="button">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+        </span>
+        <span>食谱</span>
+      </button>
+      <button class="nav-btn" data-tab="logs" type="button">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </span>
+        <span>体征</span>
+      </button>
+      <button class="nav-btn" data-tab="settings" type="button">
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </span>
+        <span>设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Add Inventory Modal -->
+  <div id="addInvModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addInvTitle">
+    <div class="modal-sheet">
+      <div class="section-head">
+        <h3 id="addInvTitle" class="section-title">手动添加食材入库</h3>
+        <button id="closeAddInvBtn" class="btn btn-secondary btn-sm" type="button">关闭</button>
+      </div>
+      <form id="addInvForm" class="form-grid">
+        <div class="field full">
+          <label for="invNameInput">食材名称</label>
+          <input id="invNameInput" class="input" type="text" placeholder="例如：鸡蛋、猪梅花肉、虾仁、千张" required />
+        </div>
+        <div class="field">
+          <label for="invQtyInput">数量</label>
+          <input id="invQtyInput" class="input" type="number" step="0.5" placeholder="例如 20 或 500" required />
+        </div>
+        <div class="field">
+          <label for="invUnitInput">单位</label>
+          <select id="invUnitInput" class="select">
+            <option value="g">g（克）</option>
+            <option value="个">个</option>
+            <option value="ml">ml（毫升）</option>
+            <option value="斤">斤（自动换算500g）</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label for="invCatInput">分类</label>
+          <select id="invCatInput" class="select">
+            <option value="protein">蛋白质（肉蛋虾豆）</option>
+            <option value="veg">蔬菜</option>
+            <option value="carb">主食</option>
+            <option value="dairy">奶制品</option>
+            <option value="fruit">水果</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label for="invNoteInput">保存/食用备注（选填）</label>
+          <input id="invNoteInput" class="input" type="text" placeholder="例如：分装90g一份冷冻" />
+        </div>
+        <div class="field full">
+          <button class="btn btn-primary" type="submit">确认入库</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

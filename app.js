@@ -1,0 +1,2081 @@
+/* 稳糖食谱管家 · 专属减脂库存轻应用核心逻辑 */
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'steady_diet_butler_state_v1';
+
+  // ==================== 1. 专属用户档案与营养数据库 ====================
+  const USER_PROFILE = {
+    name: '律师小管家',
+    gender: '女',
+    age: 29,
+    heightCm: 163,
+    startWeight: 90.4,
+    currentWeight: 83.0,
+    stageTargetWeight: 80.0,
+    dailyTargets: {
+      kcal: 1600,
+      protein: 108,
+      carb: 165,
+      fat: 54,
+    },
+    medicalNotes: [
+      '空腹血糖 4.94 mmol/L、OGTT 2h 6.24 mmol/L（均在正常范围，非正式糖尿病前期诊断）',
+      'HOMA-IR ≈ 3.4，提示胰岛素抵抗倾向，建议减重、适当减少精制主食',
+      '既往有漏午餐后指尖血糖 3.4 mmol/L 低血糖史（头晕冷汗手抖），严禁断食、漏餐或极低碳水',
+      '轻度胃炎史，宜清淡、避免长期空腹及过度辛辣油腻',
+      '工作日带饭：不要汤类、干爽易复热；彩椒整颗洗净擦干不切开生吃',
+    ],
+  };
+
+  // 每 100g / 100ml 或单件常见重量估算库（支持生重/熟重）
+  const FOOD_DB = [
+    { name: '鸡腿', aliases: ['琵琶腿', '蒸鸡腿', '去皮鸡腿', '鸡腿肉', '手枪腿'], cat: 'protein', unit: '个', gramsPerUnit: 130, kcal: 128, p: 19.8, c: 0.2, f: 5.0, note: '带皮蒸锁汁，吃前务必去皮去黄油（约130g去皮净肉/个）' },
+    { name: '鸡蛋', aliases: ['水煮蛋', '荷包蛋', '卤蛋', '蛋'], cat: 'protein', unit: '个', gramsPerUnit: 55, kcal: 144, p: 13.0, c: 1.5, f: 9.5, note: '优质全蛋白，加餐防低血糖好帮手' },
+    { name: '三全火锅丸子', aliases: ['火锅丸子', '丸子', '全家福丸子'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 175, p: 9.5, c: 16.0, f: 8.2, note: '冷冻保存，含一定淀粉和脂肪，单餐建议 100-120g' },
+    { name: '猪梅花肉', aliases: ['梅花肉', '瘦猪肉', '猪肉'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 195, p: 19.0, c: 0.5, f: 13.0, note: '生重计，单餐推荐 90-120g 切片干炒' },
+    { name: '瘦牛肉', aliases: ['牛肉', '牛里脊', '牛腱子'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 125, p: 21.5, c: 0.5, f: 4.0, note: '生重计，优质高蛋白低脂肉类' },
+    { name: '虾仁', aliases: ['虾', '大虾', '虾滑'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 93, p: 18.5, c: 1.2, f: 1.2, note: '生重计，极低脂高蛋白' },
+    { name: '千张', aliases: ['豆腐皮', '干豆腐', '豆制品'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 245, p: 24.5, c: 6.5, f: 13.5, note: '高蛋白植物豆制品，干炒耐复热' },
+    { name: '纯牛奶', aliases: ['牛奶', '脱脂牛奶', '低脂牛奶', '拿铁'], cat: 'dairy', unit: 'ml', gramsPerUnit: 1, kcal: 62, p: 3.2, c: 4.8, f: 3.4, note: '工作日早餐/加餐常备，无额外加糖' },
+    { name: '自制无糖酸奶', aliases: ['自制酸奶', '酸奶', '无糖酸奶'], cat: 'dairy', unit: 'g', gramsPerUnit: 1, kcal: 65, p: 3.5, c: 4.6, f: 3.5, note: '自制无糖，下午稳糖加餐佳品' },
+    { name: '包菜', aliases: ['圆白菜', '卷心菜', '甘蓝', '手撕包菜', '莲花白'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 25, p: 1.5, c: 4.6, f: 0.2, note: '干爽耐复热，极适合做律师工作日便当！' },
+    { name: '彩椒', aliases: ['甜椒', '灯笼椒', '生彩椒', '黄彩椒', '红彩椒'], cat: 'veg', unit: '个', gramsPerUnit: 150, kcal: 28, p: 1.0, c: 6.0, f: 0.2, note: '洗净擦干保持完整不切开、不去蒂装袋冷藏生吃' },
+    { name: '西葫芦', aliases: ['角瓜', '茭瓜'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 19, p: 1.2, c: 3.2, f: 0.2, note: '鲜菜易失水，建议近2天优先炒食' },
+    { name: '紫甘蓝', aliases: ['紫包菜'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 31, p: 1.4, c: 7.4, f: 0.2, note: '耐存放，清炒干爽脆甜' },
+    { name: '白菜', aliases: ['大白菜', '娃娃菜'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 17, p: 1.4, c: 3.1, f: 0.2, note: '鲜菜优先消耗，炒便当时大火收干水汽' },
+    { name: '冷冻豆角', aliases: ['豆角', '四季豆', '芸豆'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 34, p: 2.5, c: 6.7, f: 0.2, note: '冷冻耐放；务必沸水煮 5-6 分钟彻底熟透防中毒' },
+    { name: '洋葱', aliases: ['圆葱'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 40, p: 1.1, c: 9.0, f: 0.2, note: '切丝爆香提味，减少油盐用量' },
+    { name: '辣椒', aliases: ['青椒', '杭椒', '螺丝椒'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 26, p: 1.0, c: 5.4, f: 0.2, note: '轻度胃炎史，提香即可避免过度辛辣' },
+    { name: '山东小米煎饼', aliases: ['小米煎饼', '煎饼'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 335, p: 9.2, c: 71.0, f: 1.6, note: '干爽耐携带，单餐参考 50-65g（约1张以内）' },
+    { name: '自制南瓜馒头', aliases: ['南瓜馒头', '馒头'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 225, p: 6.8, c: 46.5, f: 1.2, note: '单餐参考 55-75g，避免空腹单吃' },
+    { name: '熟米饭', aliases: ['米饭', '杂粮饭'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 116, p: 2.6, c: 25.6, f: 0.3, note: '熟重计，单餐参考 90-120g' },
+    { name: '干面条', aliases: ['面条', '干面饼'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 350, p: 11.0, c: 73.0, f: 1.5, note: '生重计，单餐参考 40-55g，配足菜肉' },
+    { name: '红薯', aliases: ['蜜薯', '榴莲蜜薯', '地瓜'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 99, p: 1.4, c: 23.1, f: 0.2, note: '属淀粉主食，单餐 100-140g 替代其他主食' },
+    { name: '粉色芭乐', aliases: ['芭乐', '番石榴'], cat: 'fruit', unit: '个', gramsPerUnit: 200, kcal: 41, p: 1.1, c: 9.8, f: 0.4, note: '低 GI 优质完整水果，下午稳糖加餐推荐半个' },
+    { name: '冰糖橘', aliases: ['橘子', '砂糖橘'], cat: 'fruit', unit: '个', gramsPerUnit: 65, kcal: 47, p: 0.8, c: 11.5, f: 0.2, note: '随餐或配蛋白食用，避免空腹多吃' },
+    { name: '食用油', aliases: ['油', '花生油', '橄榄油', '玉米油'], cat: 'condiment', unit: 'g', gramsPerUnit: 1, kcal: 899, p: 0, c: 0, f: 99.9, note: '每餐炒菜控在 8g 左右，全天 20-24g' },
+    { name: '生抽', aliases: ['酱油'], cat: 'condiment', unit: 'g', gramsPerUnit: 1, kcal: 55, p: 6.5, c: 7.0, f: 0, note: '常规 8-10g 调味即可' },
+    { name: '坚果夹心面包', aliases: ['坚果面包', '开心果面包', '面包', '贝果'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 365, p: 8.5, c: 46.0, f: 16.0, note: '高热高脂甜碳，建议正餐菜肉后尝 2-3 口（约30g）解馋' },
+  ];
+
+  // 初始预置数据（已根据最新口述更新：清空牛肉、加入包菜、保留鸡腿与现有蔬菜）
+  function createInitialState() {
+    const today = getTodayStr();
+    return {
+      inventory: [
+        { id: 'inv_chicken', name: '鸡腿', cat: 'protein', qty: 4, unit: '个', freshness: 'priority', note: '今早蒸鸡腿用，吃前去皮去黄油（约130g净肉/个）' },
+        { id: 'inv_meatball', name: '三全火锅丸子', cat: 'protein', qty: 360, unit: 'g', freshness: 'frozen', note: '冷冻保存，单餐 100-120g 干炒' },
+        { id: 'inv_milk', name: '纯牛奶', cat: 'dairy', qty: 1000, unit: 'ml', freshness: 'fresh', note: '早餐或下午加餐常备' },
+        { id: 'inv_cabbage', name: '包菜', cat: 'veg', qty: 600, unit: 'g', freshness: 'fresh', note: '刚更新入库！干爽不出水，便当神菜' },
+        { id: 'inv_pepper', name: '彩椒', cat: 'veg', qty: 4, unit: '个', freshness: 'fresh', note: '整颗洗净擦干不切开装袋冷藏生吃' },
+        { id: 'inv_zucchini', name: '西葫芦', cat: 'veg', qty: 350, unit: 'g', freshness: 'priority', note: '鲜菜优先近2天消耗' },
+        { id: 'inv_napa', name: '白菜', cat: 'veg', qty: 500, unit: 'g', freshness: 'priority', note: '鲜菜优先消耗，便当大火收汁' },
+        { id: 'inv_purple', name: '紫甘蓝', cat: 'veg', qty: 400, unit: 'g', freshness: 'fresh', note: '耐放，清炒脆爽' },
+        { id: 'inv_beans', name: '冷冻豆角', cat: 'veg', qty: 500, unit: 'g', freshness: 'frozen', note: '烹前务必沸水煮 5-6 分钟彻底熟透' },
+        { id: 'inv_onion', name: '洋葱', cat: 'veg', qty: 300, unit: 'g', freshness: 'fresh', note: '切丝爆香提味' },
+        { id: 'inv_chili', name: '辣椒', cat: 'veg', qty: 100, unit: 'g', freshness: 'fresh', note: '适量提香，护胃不重辣' },
+        { id: 'inv_pancake', name: '山东小米煎饼', cat: 'carb', qty: 400, unit: 'g', freshness: 'fresh', note: '约7张，干爽好带，单餐 50-65g' },
+        { id: 'inv_guava', name: '粉色芭乐', cat: 'fruit', qty: 1, unit: '个', freshness: 'priority', note: '下午稳糖加餐推荐吃半个' },
+        { id: 'inv_beef', name: '瘦牛肉', cat: 'protein', qty: 0, unit: 'g', freshness: 'out', note: '已按你的同步清空，买菜可补货' },
+      ],
+      meals: [],
+      weights: [
+        { id: 'w1', date: '2025-12-01', kg: 90.4, standard: true, note: '历史起点记录' },
+        { id: 'w2', date: '2026-11-02', kg: 84.0, standard: true, note: '早晨空腹标准称重' },
+        { id: 'w3', date: '2026-11-17', kg: 82.7, standard: true, note: '此前晨重低点' },
+        { id: 'w4', date: today, kg: 83.0, standard: true, note: '当前标准晨重（目标第一阶段 80.0kg）' },
+      ],
+      glucoses: [
+        { id: 'g1', time: '2026-11-16 08:00', type: '空腹静脉', value: 4.94, symptom: '无（医院OGTT正常）' },
+        { id: 'g2', time: '2026-11-16 10:00', type: 'OGTT 2h', value: 6.24, symptom: '无（医院OGTT正常）' },
+        { id: 'g3', time: '既往记录', type: '漏午餐傍晚', value: 3.4, symptom: '头晕冷汗手抖，补糖后缓解' },
+      ],
+      messages: [
+        {
+          id: 'm_welcome',
+          role: 'bot',
+          time: getTimeStr(),
+          text:
+            '欢迎回到你的专属稳糖食谱管家！我已经把你的档案和最新库存都同步好了：\n\n' +
+            '✅ 已清空【牛肉】，新增【包菜 600g】入库（包菜干爽不出水，超级适合做明天带去律所的便当！）\n' +
+            '✅ 已屏蔽发芽土豆，默认开启「律师干爽便当模式（无汤、彩椒整颗生吃）」\n' +
+            '🍗 今早你计划吃【蒸鸡腿】，记得去皮去黄油，并配约 50g 小米煎饼 + 牛奶或彩椒稳血糖。\n\n' +
+            '你可以直接对我说人话，比如：\n' +
+            '• “刚买了20个鸡蛋、400g猪梅花肉”\n' +
+            '• “早上吃了1个去皮蒸鸡腿，50g小米煎饼，200ml牛奶”\n' +
+            '• “今晚和明天便当吃什么？”\n' +
+            '• “晨重 82.8 空腹已排便” 或 “餐前血糖 4.9”',
+          tags: ['牛肉已清空', '包菜已入库', '目标 1600 kcal/天', '防低血糖护航'],
+        },
+      ],
+      settings: {
+        provider: 'local', // 'local' | 'deepseek' | 'gemini'
+        deepseekKey: '',
+        geminiKey: '',
+        bentoDryMode: true,
+        priorityFresh: true,
+        includeWholePepper: true,
+      },
+      lastMealDate: today,
+      updatedAt: 0,
+    };
+  }
+
+  function getTodayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  const CLOUD_CFG_KEY = 'steady_diet_butler_cloud_cfg_v1';
+  const CLOUD_FILENAME = 'steady_diet_butler_sync.json';
+
+  function loadCloudCfg() {
+    try {
+      const raw = localStorage.getItem(CLOUD_CFG_KEY);
+      return raw ? Object.assign({ token: '', gistId: '', autoSync: true, lastSyncAt: '' }, JSON.parse(raw)) : { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
+    } catch {
+      return { token: '', gistId: '', autoSync: true, lastSyncAt: '' };
+    }
+  }
+
+  let cloudCfg = loadCloudCfg();
+  let cloudSyncTimer = null;
+  let isSyncingCloud = false;
+
+  function saveCloudCfg() {
+    try {
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudCfg));
+    } catch {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createInitialState();
+      const parsed = JSON.parse(raw);
+      return Object.assign(createInitialState(), parsed);
+    } catch {
+      return createInitialState();
+    }
+  }
+
+  let state = loadState();
+
+  function saveState(skipCloudPush = false) {
+    if (!skipCloudPush) {
+      state.updatedAt = Date.now();
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn('localStorage 保存失败:', e);
+    }
+    if (!skipCloudPush && cloudCfg.token && cloudCfg.autoSync) {
+      scheduleCloudPush();
+    }
+  }
+
+  function setSyncUI(status, text) {
+    const dot = $('syncDot');
+    const label = $('syncLabel');
+    const detail = $('cloudSyncStatus');
+    if (dot && label) {
+      if (status === 'syncing') {
+        dot.style.background = 'var(--amber)';
+        label.textContent = '同步中...';
+      } else if (status === 'ok') {
+        dot.style.background = 'var(--brand)';
+        label.textContent = cloudCfg.lastSyncAt ? `已同步 ${cloudCfg.lastSyncAt}` : '已云同步';
+      } else if (status === 'error') {
+        dot.style.background = 'var(--danger)';
+        label.textContent = '同步异常';
+      } else {
+        dot.style.background = 'var(--ink-muted)';
+        label.textContent = '未云同步';
+      }
+    }
+    if (detail && text) {
+      detail.style.color = status === 'error' ? 'var(--danger)' : status === 'ok' ? 'var(--brand)' : 'var(--ink-muted)';
+      detail.textContent = text;
+    }
+  }
+
+  function ghHeaders() {
+    return {
+      Authorization: `token ${cloudCfg.token.trim()}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+    };
+  }
+
+  async function findOrCreateCloudGist() {
+    if (cloudCfg.gistId) {
+      const check = await fetch(`https://api.github.com/gists/${cloudCfg.gistId}`, { headers: ghHeaders() });
+      if (check.ok) return await check.json();
+      cloudCfg.gistId = '';
+    }
+
+    // 自动查找已有私有云存档（换手机/电脑时只需填同一串 Token 自动配对）
+    const listResp = await fetch('https://api.github.com/gists?per_page=30', { headers: ghHeaders() });
+    if (!listResp.ok) {
+      throw new Error(`GitHub 令牌无效或网络受限（状态码 ${listResp.status}）`);
+    }
+    const gists = await listResp.json();
+    const existing = Array.isArray(gists) && gists.find((g) => g.files && g.files[CLOUD_FILENAME]);
+    if (existing) {
+      cloudCfg.gistId = existing.id;
+      saveCloudCfg();
+      const fullResp = await fetch(`https://api.github.com/gists/${existing.id}`, { headers: ghHeaders() });
+      if (fullResp.ok) return await fullResp.json();
+      return existing;
+    }
+
+    // 首次开启：自动创建一个私有 Gist（public: false）
+    const createResp = await fetch('https://api.github.com/gists', {
+      method: 'POST',
+      headers: ghHeaders(),
+      body: JSON.stringify({
+        description: '稳糖食谱管家 · 个人私有云同步存档（请勿设为公开）',
+        public: false,
+        files: {
+          [CLOUD_FILENAME]: { content: JSON.stringify(state, null, 2) },
+        },
+      }),
+    });
+    if (!createResp.ok) {
+      throw new Error(`创建私有云空间失败（请确认令牌勾选了 gist 权限，状态码 ${createResp.status}）`);
+    }
+    const created = await createResp.json();
+    cloudCfg.gistId = created.id;
+    saveCloudCfg();
+    return created;
+  }
+
+  async function pushStateToCloud(gistId) {
+    const resp = await fetch(`https://api.github.com/gists/${gistId}`, {
+      method: 'PATCH',
+      headers: ghHeaders(),
+      body: JSON.stringify({
+        files: {
+          [CLOUD_FILENAME]: { content: JSON.stringify(state, null, 2) },
+        },
+      }),
+    });
+    if (!resp.ok) throw new Error(`上传云端失败（状态码 ${resp.status}）`);
+  }
+
+  async function syncWithCloud(mode = 'smart', silent = false) {
+    if (!cloudCfg.token || isSyncingCloud) return;
+    isSyncingCloud = true;
+    setSyncUI('syncing', '正在连接私有云空间同步数据...');
+
+    try {
+      const gist = await findOrCreateCloudGist();
+      const fileObj = gist?.files?.[CLOUD_FILENAME];
+      let remoteState = null;
+      if (fileObj && fileObj.content) {
+        try {
+          remoteState = JSON.parse(fileObj.content);
+        } catch {}
+      }
+
+      const localTs = Number(state.updatedAt) || 0;
+      const remoteTs = Number(remoteState?.updatedAt) || 0;
+
+      if (mode === 'push' || (mode === 'smart' && localTs > remoteTs)) {
+        await pushStateToCloud(cloudCfg.gistId);
+        cloudCfg.lastSyncAt = getTimeStr();
+        saveCloudCfg();
+        setSyncUI('ok', `✅ 已上传到私有云（${getTodayStr()} ${cloudCfg.lastSyncAt}），另一台设备打开即可自动同步！`);
+        if (!silent) showToast('已同步到云端！');
+      } else if (remoteState && remoteTs > localTs) {
+        state = Object.assign(createInitialState(), remoteState);
+        saveState(true);
+        cloudCfg.lastSyncAt = getTimeStr();
+        saveCloudCfg();
+        renderAll();
+        setSyncUI('ok', `✅ 已从云端拉取最新记录（${getTodayStr()} ${cloudCfg.lastSyncAt}）！`);
+        if (!silent) showToast('已从另一台设备同步最新数据！');
+      } else {
+        cloudCfg.lastSyncAt = getTimeStr();
+        saveCloudCfg();
+        setSyncUI('ok', `✅ 手机与电脑数据已是最新一致（${getTodayStr()} ${cloudCfg.lastSyncAt}）。`);
+        if (!silent) showToast('云端数据已是最新！');
+      }
+    } catch (err) {
+      setSyncUI('error', `❌ 云同步失败：${err.message}`);
+      if (!silent) showToast(`云同步失败：${err.message}`);
+    } finally {
+      isSyncingCloud = false;
+    }
+  }
+
+  function scheduleCloudPush() {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(() => {
+      syncWithCloud('push', true);
+    }, 1200);
+  }
+
+  // ==================== 2. 工具函数与营养计算 ====================
+  const CN_NUM = { '半': 0.5, '一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+
+  function parseChineseNumber(str) {
+    if (!str) return null;
+    const clean = str.trim();
+    if (!isNaN(parseFloat(clean))) return parseFloat(clean);
+    if (clean in CN_NUM) return CN_NUM[clean];
+    if (clean === '一个半' || clean === '1个半') return 1.5;
+    if (clean === '半张' || clean === '半个' || clean === '半颗') return 0.5;
+    return null;
+  }
+
+  function findFoodMeta(text) {
+    const lower = text.toLowerCase();
+    // 优先匹配更长的别名防止误匹配
+    const candidates = [];
+    for (const item of FOOD_DB) {
+      const names = [item.name, ...(item.aliases || [])];
+      for (const alias of names) {
+        if (lower.includes(alias.toLowerCase())) {
+          candidates.push({ item, len: alias.length });
+        }
+      }
+    }
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => b.len - a.len);
+    return candidates[0].item;
+  }
+
+  function findInventoryItem(name) {
+    const meta = findFoodMeta(name);
+    const targetName = meta ? meta.name : name;
+    return state.inventory.find((i) => i.name === targetName || i.name.includes(name) || name.includes(i.name));
+  }
+
+  function calcNutrition(foodMeta, amount, unit) {
+    let grams = amount;
+    if (unit === '个' || unit === '颗' || unit === '根' || unit === '只') {
+      grams = amount * (foodMeta.gramsPerUnit || 100);
+    } else if (unit === '斤') {
+      grams = amount * 500;
+    } else if (unit === '两') {
+      grams = amount * 50;
+    } else if (unit === '张') {
+      grams = amount * 55; // 山东煎饼单张约55g
+    } else if (unit === '盒' || unit === '杯') {
+      grams = amount * 250;
+    } else if (unit === '勺') {
+      grams = amount * 10;
+    }
+    const ratio = grams / 100;
+    return {
+      grams: Math.round(grams),
+      kcal: Math.round(foodMeta.kcal * ratio),
+      p: +(foodMeta.p * ratio).toFixed(1),
+      c: +(foodMeta.c * ratio).toFixed(1),
+      f: +(foodMeta.f * ratio).toFixed(1),
+    };
+  }
+
+  function getTodayMeals() {
+    const today = getTodayStr();
+    return state.meals.filter((m) => m.date === today);
+  }
+
+  function getTodayTotals() {
+    const meals = getTodayMeals();
+    return meals.reduce(
+      (acc, m) => {
+        acc.kcal += m.kcal || 0;
+        acc.p += m.p || 0;
+        acc.c += m.c || 0;
+        acc.f += m.f || 0;
+        return acc;
+      },
+      { kcal: 0, p: 0, c: 0, f: 0 }
+    );
+  }
+
+  function adjustInventory(name, delta, unitOverride, catOverride, noteOverride) {
+    const meta = findFoodMeta(name);
+    const canonicalName = meta ? meta.name : name;
+    let item = state.inventory.find((i) => i.name === canonicalName);
+
+    // 单位统一换算
+    let finalDelta = delta;
+    const targetUnit = item ? item.unit : (unitOverride || (meta ? meta.unit : 'g'));
+
+    if (unitOverride === '斤' && targetUnit === 'g') finalDelta = delta * 500;
+    else if (unitOverride === '两' && targetUnit === 'g') finalDelta = delta * 50;
+    else if (unitOverride === '盒' && targetUnit === 'ml') finalDelta = delta * 250;
+    else if (unitOverride === '颗' && targetUnit === 'g') finalDelta = delta * 550;
+    else if (unitOverride === '张' && targetUnit === 'g') finalDelta = delta * 55;
+    else if ((unitOverride === 'g' || unitOverride === '克') && targetUnit === '个' && meta) {
+      finalDelta = +(delta / (meta.gramsPerUnit || 100)).toFixed(1);
+    } else if ((unitOverride === '个' || unitOverride === '只') && targetUnit === 'g' && meta) {
+      finalDelta = Math.round(delta * (meta.gramsPerUnit || 100));
+    }
+
+    if (!item) {
+      if (finalDelta <= 0) return null;
+      item = {
+        id: 'inv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: canonicalName,
+        cat: catOverride || (meta ? meta.cat : 'veg'),
+        qty: Math.max(0, +finalDelta.toFixed(1)),
+        unit: targetUnit,
+        freshness: 'fresh',
+        note: noteOverride || (meta ? meta.note : '手动/语音入库'),
+      };
+      state.inventory.unshift(item);
+      return { name: canonicalName, delta: finalDelta, now: item.qty, unit: item.unit, created: true };
+    }
+
+    item.qty = Math.max(0, +(item.qty + finalDelta).toFixed(1));
+    if (item.qty === 0) item.freshness = 'out';
+    else if (item.freshness === 'out') item.freshness = 'fresh';
+    return { name: canonicalName, delta: finalDelta, now: item.qty, unit: item.unit, created: false };
+  }
+
+  // ==================== 3. 核心看菜下碟动态食谱引擎 ====================
+  function hasStock(name, minQty = 1) {
+    const item = state.inventory.find((i) => i.name === name);
+    return item && item.qty >= minQty;
+  }
+
+  function generateRecipes(mealType = 'lunch') {
+    const dryMode = state.settings.bentoDryMode;
+    const withWholePepper = state.settings.includeWholePepper && hasStock('彩椒', 1);
+    const recipes = [];
+
+    // -------- 早餐 --------
+    if (mealType === 'breakfast') {
+      if (hasStock('鸡腿', 1)) {
+        const hasPancake = hasStock('山东小米煎饼', 40);
+        const hasMilk = hasStock('纯牛奶', 150);
+        const items = [
+          { name: '鸡腿', qty: 1, unit: '个', display: '1个（去皮净肉约130g）', deduct: { name: '鸡腿', amount: 1, unit: '个' } },
+          ...(hasPancake ? [{ name: '山东小米煎饼', qty: 50, unit: 'g', display: '50g（约1张，防上午低血糖）', deduct: { name: '山东小米煎饼', amount: 50, unit: 'g' } }] : []),
+          ...(hasMilk ? [{ name: '纯牛奶', qty: 200, unit: 'ml', display: '200ml（温热护胃）', deduct: { name: '纯牛奶', amount: 200, unit: 'ml' } }] : []),
+          ...(withWholePepper ? [{ name: '彩椒', qty: 1, unit: '个', display: '半个至1个（约120g 整颗洗净生吃）', deduct: { name: '彩椒', amount: 0.8, unit: '个' } }] : []),
+          { name: '生抽', qty: 8, unit: 'g', display: '8g + 葱姜料酒' },
+        ];
+        recipes.push({
+          id: 'rec_bf_chicken',
+          title: '葱姜清蒸去皮鸡腿 + 小米煎饼稳糖早餐',
+          badge: '今早专属推荐',
+          kcal: 458,
+          p: 36.2,
+          c: 45.4,
+          f: 13.8,
+          items,
+          prep: [
+            '鸡腿表面划两刀，用葱段、姜片、料酒和 8g 生抽腌制 10 分钟。',
+            '保留鸡皮一起上锅蒸锁住肉汁，水开后中大火蒸 20-25 分钟至筷子轻松扎透无血水。',
+          ],
+          steps: [
+            '出锅后趁热把鸡皮和皮下明显黄油彻底撕除（可省下约 80-100 kcal 脂肪）。',
+            '按「先吃生彩椒 → 再吃去皮鸡腿 → 最后配小米煎饼和温牛奶」的顺序进餐。',
+          ],
+          tip: '安全提醒：既往有低血糖史，吃蒸鸡腿务必搭配 50g 左右主食，不要只吃纯肉空扛到中午！',
+        });
+      }
+
+      if (hasStock('鸡蛋', 1) || hasStock('纯牛奶', 200)) {
+        const items = [
+          ...(hasStock('鸡蛋', 2) ? [{ name: '鸡蛋', qty: 2, unit: '个', display: '2个（水煮或少油煎）', deduct: { name: '鸡蛋', amount: 2, unit: '个' } }] : []),
+          ...(hasStock('纯牛奶', 250) ? [{ name: '纯牛奶', qty: 250, unit: 'ml', display: '250ml（温热无糖）', deduct: { name: '纯牛奶', amount: 250, unit: 'ml' } }] : []),
+          ...(hasStock('山东小米煎饼', 50) ? [{ name: '山东小米煎饼', qty: 50, unit: 'g', display: '50g', deduct: { name: '山东小米煎饼', amount: 50, unit: 'g' } }] : []),
+          ...(withWholePepper ? [{ name: '彩椒', qty: 1, unit: '个', display: '1个（约150g 完整生吃）', deduct: { name: '彩椒', amount: 1, unit: '个' } }] : []),
+        ];
+        recipes.push({
+          id: 'rec_bf_fast',
+          title: '快手律师通勤稳糖早餐（蛋奶+彩椒+煎饼）',
+          badge: '5分钟搞定',
+          kcal: 425,
+          p: 27.5,
+          c: 48.0,
+          f: 14.5,
+          items,
+          prep: ['昨晚顺手煮好鸡蛋或早起直接煮蛋 8 分钟；彩椒整颗洗净擦干装袋。'],
+          steps: ['温热牛奶，先啃彩椒和吃鸡蛋，最后吃小米煎饼，平稳撑到 11:30 午饭。'],
+          tip: '如果早上开庭极赶，把煎饼和整颗彩椒直接放进通勤包里，绝不空腹只喝茶。',
+        });
+      }
+      return recipes;
+    }
+
+    // -------- 下午防低血糖加餐 --------
+    if (mealType === 'snack') {
+      const hasGuava = hasStock('粉色芭乐', 0.5);
+      const hasMilk = hasStock('纯牛奶', 150);
+      const hasEgg = hasStock('鸡蛋', 1);
+      recipes.push({
+        id: 'rec_snack_steady',
+        title: '15:30 稳糖锚点加餐（切断空腹防手抖）',
+        badge: '防低血糖必备',
+        kcal: 165,
+        p: hasEgg ? 11.5 : 8.2,
+        c: hasGuava ? 19.5 : 14.0,
+        f: 6.2,
+        items: [
+          ...(hasGuava ? [{ name: '粉色芭乐', qty: 0.5, unit: '个', display: '半个（约100g，完整啃食不榨汁）', deduct: { name: '粉色芭乐', amount: 0.5, unit: '个' } }] : []),
+          ...(hasMilk ? [{ name: '纯牛奶', qty: 200, unit: 'ml', display: '200ml（或自制无糖酸奶150g）', deduct: { name: '纯牛奶', amount: 200, unit: 'ml' } }] : []),
+          ...(hasEgg ? [{ name: '鸡蛋', qty: 1, unit: '个', display: '1个水煮蛋（若晚上要运动强烈推荐加）', deduct: { name: '鸡蛋', amount: 1, unit: '个' } }] : []),
+        ],
+        prep: ['15:30-16:00 定时闹钟提醒，即使手头案子再忙也花 3 分钟吃完。'],
+        steps: ['先喝牛奶/吃鸡蛋，再吃完整芭乐，保证蛋白与慢碳搭配，避免傍晚低血糖或暴食甜面包。'],
+        tip: '如果今晚准备去游泳或踩椭圆机，务必在运动前 1-1.5 小时吃这份加餐，绝不空腹运动！',
+      });
+      return recipes;
+    }
+
+    // -------- 午餐便当 & 晚餐（基于当前库存动态组合，无牛肉、优先包菜/鸡腿/丸子/西葫芦/豆角） --------
+    // 方案 1：手撕包菜洋葱干炒拆骨去皮鸡腿肉（纯库存、高蛋白低脂、极度适合带饭！）
+    if (hasStock('鸡腿', 1) && hasStock('包菜', 150)) {
+      const items = [
+        { name: '鸡腿', qty: 1, unit: '个', display: '1个（约140g去皮去骨生重，切片/丁）', deduct: { name: '鸡腿', amount: 1, unit: '个' } },
+        { name: '包菜', qty: 220, unit: 'g', display: '220g（手撕大片，去硬梗）', deduct: { name: '包菜', amount: 220, unit: 'g' } },
+        ...(hasStock('洋葱', 50) ? [{ name: '洋葱', qty: 60, unit: 'g', display: '60g（切丝爆香）', deduct: { name: '洋葱', amount: 60, unit: 'g' } }] : []),
+        ...(hasStock('西葫芦', 120) ? [{ name: '西葫芦', qty: 120, unit: 'g', display: '120g（临期鲜菜一起清炒）', deduct: { name: '西葫芦', amount: 120, unit: 'g' } }] : []),
+        ...(hasStock('山东小米煎饼', 50) ? [{ name: '山东小米煎饼', qty: 55, unit: 'g', display: '55g（独立装袋防潮）', deduct: { name: '山东小米煎饼', amount: 55, unit: 'g' } }] : []),
+        ...(withWholePepper ? [{ name: '彩椒', qty: 1, unit: '个', display: '1个（约150g 整颗洗净擦干不切开）', deduct: { name: '彩椒', amount: 1, unit: '个' } }] : []),
+        { name: '食用油', qty: 8, unit: 'g', display: '8g（精准控油）' },
+        { name: '生抽', qty: 10, unit: 'g', display: '10g + 蒜末2瓣' },
+      ];
+      recipes.push({
+        id: 'rec_cabbage_chicken',
+        title: '洋葱手撕包菜干炒去皮鸡腿肉 + 整颗生彩椒 + 小米煎饼',
+        badge: '今日头号推荐 · 无牛肉高蛋白',
+        kcal: 515,
+        p: 35.8,
+        c: 58.2,
+        f: 15.6,
+        items,
+        prep: [
+          '鸡腿剔骨去皮去黄油，切一口大小的肉片，用 5g 生抽 + 少许黑胡椒抓匀腌 10 分钟。',
+          '包菜手撕成块沥干水分（绝不带水下锅，避免便当出水）；洋葱切丝、大蒜切末。',
+          withWholePepper ? '生彩椒洗净、用厨房纸彻底擦干，保留完整不去蒂不切开，单独装干净保鲜袋冷藏。' : '准备干爽耐热玻璃饭盒。',
+        ],
+        steps: [
+          '不粘锅放 8g 食用油，先下鸡腿肉中火煎炒至两面微焦断生（约 3 分钟），盛出备用。',
+          '利用锅底余油爆香洋葱丝和蒜末，倒入包菜（可顺手加入切片西葫芦）大火快炒至断生微焦边。',
+          '倒回鸡腿肉，沿锅边淋 5g 生抽大火翻炒收干锅底全部水汽即可装盒。',
+        ],
+        tip: dryMode
+          ? '便当带饭贴士：这道菜全程无汤水，放凉后冷藏、明天用冰袋保温袋带去律所，中午微波炉高火 2 分钟依旧干爽脆甜！进食顺序：先啃整颗彩椒 → 再吃菜肉 → 最后吃煎饼。'
+          : '护胃控糖贴士：无辛辣重油，去皮鸡腿蛋白密度堪比牛肉，完美顶替缺货的牛肉！',
+      });
+    }
+
+    // 方案 2：洋葱豆角包菜/白菜干炒三全火锅丸子（经典清库存无土豆版）
+    if (hasStock('三全火锅丸子', 100) && (hasStock('冷冻豆角', 120) || hasStock('包菜', 150) || hasStock('白菜', 100))) {
+      const useBeans = hasStock('冷冻豆角', 150);
+      const useCabbage = hasStock('包菜', 150);
+      const useNapa = !useCabbage && hasStock('白菜', 120);
+      const items = [
+        { name: '三全火锅丸子', qty: 120, unit: 'g', display: '120g（对半切开更易熟且显量多）', deduct: { name: '三全火锅丸子', amount: 120, unit: 'g' } },
+        ...(useBeans ? [{ name: '冷冻豆角', qty: 180, unit: 'g', display: '180g（务必先沸水煮熟）', deduct: { name: '冷冻豆角', amount: 180, unit: 'g' } }] : []),
+        ...(useCabbage ? [{ name: '包菜', qty: 180, unit: 'g', display: '180g（手撕沥干）', deduct: { name: '包菜', amount: 180, unit: 'g' } }] : []),
+        ...(useNapa ? [{ name: '白菜', qty: 150, unit: 'g', display: '150g（切片收干）', deduct: { name: '白菜', amount: 150, unit: 'g' } }] : []),
+        ...(hasStock('洋葱', 60) ? [{ name: '洋葱', qty: 70, unit: 'g', display: '70g（切丝）', deduct: { name: '洋葱', amount: 70, unit: 'g' } }] : []),
+        ...(hasStock('山东小米煎饼', 50) ? [{ name: '山东小米煎饼', qty: 50, unit: 'g', display: '50g（丸子含少量淀粉，主食微调至50g）', deduct: { name: '山东小米煎饼', amount: 50, unit: 'g' } }] : []),
+        ...(withWholePepper ? [{ name: '彩椒', qty: 1, unit: '个', display: '1个（约150g 整颗生吃）', deduct: { name: '彩椒', amount: 1, unit: '个' } }] : []),
+        { name: '食用油', qty: 8, unit: 'g', display: '8g' },
+        { name: '生抽', qty: 8, unit: 'g', display: '8g + 蒜末2瓣' },
+      ];
+      recipes.push({
+        id: 'rec_meatball_beans',
+        title: `洋葱${useBeans ? '豆角' : ''}${useCabbage ? '包菜' : '白菜'}干炒火锅丸子 + 小米煎饼`,
+        badge: '零土豆升级版 · 干爽便当',
+        kcal: 545,
+        p: 22.8,
+        c: 66.5,
+        f: 18.4,
+        items,
+        prep: [
+          useBeans ? '关键一步：水烧开下冷冻豆角煮 5-6 分钟至彻底熟透无生豆味，捞出彻底沥干水分。' : '将蔬菜洗净切块彻底沥干。',
+          '三全火锅丸子解冻后对半切开（炒制更入味且易热透）；洋葱切丝、蒜切末。',
+          '发芽土豆已永久剔除，绝不挖芽使用。',
+        ],
+        steps: [
+          '锅中放 8g 食用油，下洋葱丝和蒜末中小火炒出香味。',
+          '倒入对半切开的火锅丸子中火翻炒 2 分钟至微弹热透。',
+          `倒入${useCabbage ? '手撕包菜' : '白菜'}${useBeans ? '和煮熟沥干的豆角' : ''}，加 8g 生抽大火翻炒至锅底收干无多余汤汁即可出锅。`,
+        ],
+        tip: '营养微调：丸子本身含少量淀粉，所以这顿小米煎饼控制在 50g；另外这餐蛋白约 23g 偏中等，如果家里有鸡蛋或下午喝牛奶，可轻松把全天蛋白补齐到 105g+。',
+      });
+    }
+
+    // 方案 3：优先清临期鲜菜（西葫芦 + 紫甘蓝 + 鸡蛋/猪梅花肉/鸡腿）
+    const extraProt = hasStock('猪梅花肉', 90)
+      ? { name: '猪梅花肉', qty: 100, unit: 'g', display: '100g 生重切片', kcal: 195, p: 19, c: 0.5, f: 13 }
+      : hasStock('鸡蛋', 2)
+      ? { name: '鸡蛋', qty: 2, unit: '个', display: '2个（炒散）', kcal: 158, p: 14.3, c: 1.6, f: 10.4 }
+      : hasStock('鸡腿', 1)
+      ? { name: '鸡腿', qty: 1, unit: '个', display: '1个（去皮切丁约130g）', kcal: 166, p: 25.7, c: 0.3, f: 6.5 }
+      : null;
+
+    if (extraProt && (hasStock('西葫芦', 150) || hasStock('紫甘蓝', 150) || hasStock('白菜', 150))) {
+      const v1 = hasStock('西葫芦', 150)
+        ? { name: '西葫芦', qty: 220, unit: 'g', display: '220g（优先清库存，厚切片防出水）' }
+        : { name: '白菜', qty: 220, unit: 'g', display: '220g（优先清库存）' };
+      const v2 = hasStock('紫甘蓝', 120)
+        ? { name: '紫甘蓝', qty: 150, unit: 'g', display: '150g（切丝清炒）' }
+        : hasStock('包菜', 120)
+        ? { name: '包菜', qty: 150, unit: 'g', display: '150g（手撕清炒）' }
+        : null;
+
+      const items = [
+        { name: extraProt.name, qty: extraProt.qty, unit: extraProt.unit, display: extraProt.display, deduct: { name: extraProt.name, amount: extraProt.qty, unit: extraProt.unit } },
+        { name: v1.name, qty: v1.qty, unit: v1.unit, display: v1.display, deduct: { name: v1.name, amount: v1.qty, unit: v1.unit } },
+        ...(v2 ? [{ name: v2.name, qty: v2.qty, unit: v2.unit, display: v2.display, deduct: { name: v2.name, amount: v2.qty, unit: v2.unit } }] : []),
+        ...(hasStock('山东小米煎饼', 55) ? [{ name: '山东小米煎饼', qty: 55, unit: 'g', display: '55g', deduct: { name: '山东小米煎饼', amount: 55, unit: 'g' } }] : []),
+        { name: '食用油', qty: 8, unit: 'g', display: '8g' },
+        { name: '生抽', qty: 8, unit: 'g', display: '8g + 蒜片' },
+      ];
+      recipes.push({
+        id: 'rec_clear_fresh',
+        title: `${extraProt.name}干炒${v1.name}${v2 ? ' + 清炒' + v2.name : ''} + 小米煎饼`,
+        badge: '优先清临期鲜菜',
+        kcal: Math.round(extraProt.kcal + 72 + 184 + 85),
+        p: +(extraProt.p + 10.5).toFixed(1),
+        c: 54.0,
+        f: +(extraProt.f + 9.0).toFixed(1),
+        items,
+        prep: [
+          `${v1.name}切稍厚一点的片（薄片复热易烂出水），蒜切片。`,
+          extraProt.name === '鸡腿' ? '鸡腿去皮剔骨切小丁，少许生抽抓匀。' : `${extraProt.name}提前备好。`,
+        ],
+        steps: [
+          `放 8g 食用油炒熟${extraProt.name}，下蒜片和${v1.name}大火快炒断生，淋 8g 生抽收干水分。`,
+          v2 ? `利用锅底余温快炒${v2.name}，装入分隔饭盒，保证每餐非淀粉蔬菜达到餐盘一半！` : '装盘后先菜后肉最后主食。',
+        ],
+        tip: '清鲜优先：西葫芦和白菜放久容易发蔫，今晚或明天优先吃掉最省钱也不浪费。',
+      });
+    }
+
+    if (!recipes.length) {
+      recipes.push({
+        id: 'rec_empty_notice',
+        title: '冰箱主力食材快见底啦，建议补货清单',
+        badge: '补货建议',
+        kcal: 0,
+        p: 0,
+        c: 0,
+        f: 0,
+        items: [
+          { name: '蛋白质补货', qty: 0, unit: '', display: '瘦牛肉/猪梅花肉/鸡蛋/虾仁/千张' },
+          { name: '干爽蔬菜补货', qty: 0, unit: '', display: '彩椒/包菜/西兰花/紫甘蓝' },
+        ],
+        prep: ['你可以在对话页直接对我说：“刚买了20个鸡蛋、500g牛肉、3个彩椒”'],
+        steps: ['入库后立即就能自动为你算出精确克重的减脂便当食谱。'],
+        tip: '补货时顺手备点独立包装卤蛋或无糖豆浆放办公室，防止开庭漏餐引发低血糖。',
+      });
+    }
+
+    return recipes;
+  }
+
+  // ==================== 4. 本地中文自然语言解析引擎 ====================
+  function inferMealTypeByClock(text) {
+    if (/早[餐饭上]|晨/.test(text)) return '早餐';
+    if (/午[餐饭]|中[午饭]|便当|带饭/.test(text)) return '午餐';
+    if (/下午|加餐|点心/.test(text)) return '下午加餐';
+    if (/晚[餐饭上]|夜/.test(text)) return '晚餐';
+    const h = new Date().getHours();
+    if (h < 10) return '早餐';
+    if (h < 14) return '午餐';
+    if (h < 17) return '下午加餐';
+    return '晚餐';
+  }
+
+  function extractFoodMentions(text) {
+    const found = [];
+    // 将文本按常见分隔符拆成片段
+    const segments = text
+      .replace(/[，,、；;。\n+＋]/g, '|')
+      .replace(/(?:和|还有|配了?|加了?|以及|跟)/g, '|')
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    for (const seg of segments) {
+      const meta = findFoodMeta(seg);
+      if (!meta) continue;
+
+      // 先去掉食材名本身，避免“三全火锅丸子 / 四季豆”中的中文数字被误识别为数量
+      let stripped = seg;
+      const allNames = [meta.name, ...(meta.aliases || [])].sort((a, b) => b.length - a.length);
+      for (const n of allNames) {
+        stripped = stripped.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ');
+      }
+
+      const unitGroup = '(个半|个|颗|根|只|张|盒|杯|袋|包|斤|两|kg|千克|克|g|ml|毫升|勺)';
+      const arabicMatch = stripped.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${unitGroup}?`, 'i'));
+      const cnMatch = !arabicMatch ? stripped.match(new RegExp(`([半一两二三四五六七八九十])\\s*${unitGroup}?`, 'i')) : null;
+      const match = arabicMatch || cnMatch;
+
+      let amount = 1;
+      let unit = meta.unit;
+
+      if (match) {
+        const parsed = parseChineseNumber(match[1]);
+        if (parsed !== null) {
+          amount = parsed;
+          if (match[2]) {
+            const u = match[2].toLowerCase();
+            if (u === '克') unit = 'g';
+            else if (u === '毫升') unit = 'ml';
+            else if (u === '千克' || u === 'kg') {
+              amount = amount * 1000;
+              unit = 'g';
+            } else if (u === '个半') {
+              amount = amount + 0.5;
+              unit = '个';
+            } else {
+              unit = u;
+            }
+          } else {
+            if (meta.unit === 'g' && amount < 15) {
+              unit = '个';
+            } else {
+              unit = meta.unit;
+            }
+          }
+        }
+      } else {
+        if (meta.unit === 'g') amount = meta.cat === 'carb' ? 55 : meta.cat === 'protein' ? 120 : 150;
+        else if (meta.unit === 'ml') amount = 250;
+        else amount = 1;
+      }
+
+      const isWithSkin = meta.name === '鸡腿' && /带皮/.test(seg) && !/去皮/.test(seg);
+      found.push({ meta, amount, unit, raw: seg, isWithSkin });
+    }
+    return found;
+  }
+
+  function processLocalCommand(rawText) {
+    const text = rawText.trim();
+
+    // A. 体重记录检测
+    const weightMatch = text.match(/(?:晨重|体重|称了?|早上)\s*[:：]?\s*(\d{2,3}(?:\.\d)?)\s*(?:kg|公斤|千克)?/i);
+    if (weightMatch && !/(血糖|mmol|吃了|买了)/.test(text)) {
+      const kg = parseFloat(weightMatch[1]);
+      if (kg >= 35 && kg <= 200) {
+        const nonStd = /(未排便|没排便|进食后|喝水后|晚上|中午|非标准)/.test(text);
+        const standard = !nonStd;
+        state.weights.push({
+          id: 'w_' + Date.now(),
+          date: getTodayStr(),
+          kg,
+          standard,
+          note: standard ? '标准晨重（空腹排便后）' : '非标准称重（不混入趋势）',
+        });
+        if (standard) USER_PROFILE.currentWeight = kg;
+        saveState();
+        const diff = +(kg - USER_PROFILE.stageTargetWeight).toFixed(1);
+        return {
+          text:
+            `已记录今日${standard ? '【标准晨重】' : '【非标准称重】'}：${kg.toFixed(1)} kg。\n` +
+            (standard
+              ? `距离第一阶段目标 80.0 kg 还差 ${Math.max(0, diff).toFixed(1)} kg（比 2025年12月 90.4kg 已累计减重 ${(90.4 - kg).toFixed(1)} kg！）。`
+              : '提示：因未排便或已进食饮水，已单独标记为非标准称重，不与标准晨重直接混比波动。'),
+          tags: [`体重 ${kg}kg`, standard ? '标准晨重' : '非标准称重'],
+        };
+      }
+    }
+
+    // B. 血糖记录检测
+    const glucoseMatch = text.match(/(?:血糖|指尖|测了?)\s*[:：]?\s*(\d{1,2}\.\d{1,2})\s*(?:mmol\/?l)?/i);
+    if (glucoseMatch) {
+      const val = parseFloat(glucoseMatch[1]);
+      if (val >= 1.5 && val <= 30) {
+        let type = '随机指尖';
+        if (/空腹/.test(text)) type = '空腹指尖';
+        else if (/餐前/.test(text)) type = '餐前指尖';
+        else if (/餐后/.test(text)) type = '餐后2h指尖';
+        else if (/(头晕|手抖|冷汗|发虚|低血糖)/.test(text)) type = '疑似低血糖';
+
+        const symptom = /(头晕|手抖|冷汗|发虚)/.test(text) ? '伴有疑似低血糖症状' : '无明显不适';
+        state.glucoses.unshift({
+          id: 'g_' + Date.now(),
+          time: `${getTodayStr()} ${getTimeStr()}`,
+          type,
+          value: val,
+          symptom,
+        });
+        saveState();
+
+        if (val < 3.9) {
+          return {
+            text:
+              `⚠️ 紧急提醒：记录血糖 ${val} mmol/L（低于 3.9 mmol/L 低血糖线）！\n\n` +
+              `请立即按「15-15 低血糖处理原则」执行：\n` +
+              `1. 立刻补充约 15g 快速吸收的糖（如 3-4 片葡萄糖片 / 3-4 颗方糖或硬糖 / 半杯含糖饮料）。\n` +
+              `2. 静坐休息，15 分钟后用鱼跃血糖仪复测。\n` +
+              `3. 若仍 < 3.9 mmol/L 再补 15g；回升后若距下顿饭超 1 小时，补一点慢碳+蛋白（如半张煎饼+牛奶）。\n` +
+              `4. 如出现意识模糊或无法安全吞咽，务必立即呼叫急救！`,
+            tags: [`⚠️ 血糖 ${val} mmol/L`, '立即补15g快糖', '15分钟后复测'],
+            isDanger: true,
+          };
+        }
+        return {
+          text:
+            `已记录【${type}血糖】：${val} mmol/L（${symptom}）。\n` +
+            (val <= 6.1 && type.includes('空腹')
+              ? '空腹数值处于理想正常范围，继续保持规律进餐与稳糖顺序。'
+              : val <= 7.8 && type.includes('餐后')
+              ? '餐后数值平稳达标！当前主食与菜肉配比很适合你。'
+              : '已归档到血糖台账，后续可结合上一餐的食物和间隔时间持续观察。'),
+          tags: [`血糖 ${val} mmol/L`, type],
+        };
+      }
+    }
+
+    // C. 丢弃 / 没有了 / 用完了 / 发芽了（支持同句“没有A了，有B”）
+    if (/(没了|没有.{0,6}了|用完了|吃完了|扔了|发芽|坏了|清空|丢了)/.test(text) && !/(吃了\d)/.test(text)) {
+      const clauses = text.split(/[，,。；;\n]+/).map((c) => c.trim()).filter(Boolean);
+      const cleared = [];
+      const addedMsgs = [];
+      for (const clause of clauses) {
+        const isClearClause = /(没了|没有|用完|吃完|扔了|发芽|坏了|清空|丢了)/.test(clause);
+        const ms = extractFoodMentions(clause);
+        if (!ms.length) continue;
+        if (isClearClause) {
+          for (const m of ms) {
+            const inv = state.inventory.find((i) => i.name === m.meta.name);
+            if (inv) {
+              inv.qty = 0;
+              inv.freshness = 'out';
+              inv.note = /发芽|坏/.test(clause) ? '已变质/发芽丢弃，严禁食用' : '已用完清零';
+              cleared.push(inv.name);
+            } else {
+              cleared.push(m.meta.name);
+            }
+          }
+        } else if (/(有|买了|刚买|还有|入了|补货)/.test(clause)) {
+          for (const am of ms) {
+            const res = adjustInventory(am.meta.name, am.amount, am.unit);
+            if (res) addedMsgs.push(`${res.name} +${res.delta}${res.unit}`);
+          }
+        }
+      }
+      if (cleared.length || addedMsgs.length) {
+        saveState();
+        return {
+          text:
+            `好的，已为你更新冰箱库存：\n` +
+            (cleared.length ? `• 已清空/剔除：${cleared.join('、')}\n` : '') +
+            (addedMsgs.length ? `• 已新增入库：${addedMsgs.join('、')}\n` : '') +
+            `\n后续生成的便当和食谱会自动按最新库存调整！`,
+          tags: [...cleared.map((c) => `已清空 ${c}`), ...addedMsgs],
+        };
+      }
+    }
+
+    // D. 定制食谱 / 问吃什么
+    if (/(吃什么|食谱|便当|配餐|怎么吃|推荐|安排|菜谱|做饭)/.test(text) && !/(吃了|刚吃|喝了)/.test(text)) {
+      let mType = 'lunch';
+      if (/早/.test(text)) mType = 'breakfast';
+      else if (/下午|加餐/.test(text)) mType = 'snack';
+      else if (/晚/.test(text)) mType = 'dinner';
+      const recs = generateRecipes(mType);
+      const top = recs[0];
+      const lines = [
+        `根据你冰箱当前库存（无牛肉、有包菜/鸡腿/火锅丸子/西葫芦/白菜/冷冻豆角/彩椒/小米煎饼），为你优先推荐：`,
+        `\n🍽️ 【${top.title}】`,
+        `约 ${top.kcal} kcal｜蛋白 ${top.p}g｜碳水 ${top.c}g｜脂肪 ${top.f}g`,
+        `\n📦 精准克重：`,
+        ...top.items.map((it) => `• ${it.name}：${it.display}`),
+        `\n🍳 快手干爽步骤：`,
+        ...top.steps.map((s, idx) => `${idx + 1}. ${s}`),
+        `\n💡 ${top.tip}`,
+      ];
+      return {
+        text: lines.join('\n'),
+        tags: ['按现有库存定制', '无牛肉方案', '干爽便当'],
+        recipeAction: { mealType: mType, recipeId: top.id, title: top.title },
+      };
+    }
+
+    // E. 买菜入库检测
+    const isBuy = /(买了|刚买|入库|进货|囤了|补货|家里有|新买|拿回来|收到)/.test(text);
+    const isEat = /(吃了|刚吃|喝了|蒸了|炒了|煮了|今早|中午|晚上|早餐|午餐|晚餐|加餐)/.test(text);
+
+    if (isBuy && !isEat) {
+      const mentions = extractFoodMentions(text);
+      if (mentions.length) {
+        const changes = [];
+        for (const m of mentions) {
+          const res = adjustInventory(m.meta.name, m.amount, m.unit);
+          if (res) changes.push(res);
+        }
+        saveState();
+        return {
+          text:
+            `收到！已自动帮你入库到冰箱清单：\n` +
+            changes.map((c) => `• ${c.name}：+${c.delta}${c.unit}（现有 ${c.now}${c.unit}）`).join('\n') +
+            `\n\n现在切换到「看菜下碟」或直接问我“下顿吃什么”，就能立刻用上新买的食材！`,
+          tags: changes.map((c) => `+${c.name} ${c.delta}${c.unit}`),
+        };
+      }
+    }
+
+    // F. 吃东西记录 + 自动扣库存 + 营养与稳糖分析
+    if (isEat || extractFoodMentions(text).length > 0) {
+      const mentions = extractFoodMentions(text);
+      if (mentions.length) {
+        const mealName = inferMealTypeByClock(text);
+        let sumKcal = 0;
+        let sumP = 0;
+        let sumC = 0;
+        let sumF = 0;
+        const itemLabels = [];
+        const stockLogs = [];
+        const notes = [];
+
+        for (const m of mentions) {
+          const nut = calcNutrition(m.meta, m.amount, m.unit);
+          // 带皮鸡腿额外加皮下脂肪热量
+          if (m.isWithSkin) {
+            nut.kcal += Math.round(nut.grams * 0.65);
+            nut.f = +(nut.f + nut.grams * 0.07).toFixed(1);
+            notes.push('检测到带皮鸡腿，热量已按带皮估算；建议吃前去皮可立省 ~85 kcal');
+          } else if (m.meta.name === '鸡腿') {
+            notes.push('鸡腿已按去皮净肉核算，非常优质的低脂高蛋白选择！');
+          }
+
+          sumKcal += nut.kcal;
+          sumP += nut.p;
+          sumC += nut.c;
+          sumF += nut.f;
+          itemLabels.push(`${m.meta.name} ${m.amount}${m.unit}（约${nut.kcal} kcal）`);
+
+          // 自动扣库存
+          const deducted = adjustInventory(m.meta.name, -m.amount, m.unit);
+          if (deducted) {
+            stockLogs.push(`${deducted.name} 剩余 ${deducted.now}${deducted.unit}`);
+          }
+        }
+
+        // 若炒菜提到油但未写明，或菜品明显为炒菜时提醒
+        const entry = {
+          id: 'meal_' + Date.now(),
+          date: getTodayStr(),
+          time: getTimeStr(),
+          mealType: mealName,
+          summary: mentions.map((m) => `${m.meta.name}${m.amount}${m.unit}`).join(' + '),
+          kcal: Math.round(sumKcal),
+          p: +sumP.toFixed(1),
+          c: +sumC.toFixed(1),
+          f: +sumF.toFixed(1),
+        };
+        state.meals.unshift(entry);
+        saveState();
+
+        const totals = getTodayTotals();
+        const remainKcal = USER_PROFILE.dailyTargets.kcal - totals.kcal;
+        const remainP = +(USER_PROFILE.dailyTargets.protein - totals.p).toFixed(1);
+
+        // 稳糖与防低血糖检查
+        if (mealName !== '下午加餐' && sumC < 18) {
+          notes.push('⚠️ 这顿碳水偏少（<18g），考虑到你有低血糖史，建议补半张小米煎饼(30-50g)或小份主食，防下餐前头晕手抖！');
+        }
+        if (mealName !== '下午加餐' && sumP < 15) {
+          notes.push('💡 这顿蛋白质偏少，下顿或加餐可以补 1 个鸡蛋或 200ml 牛奶。');
+        }
+
+        return {
+          text:
+            `已记入今日【${mealName}】并自动扣减冰箱库存：\n` +
+            itemLabels.map((l) => `• ${l}`).join('\n') +
+            `\n\n📊 本餐合计：约 ${entry.kcal} kcal｜蛋白 ${entry.p}g｜碳水 ${entry.c}g｜脂肪 ${entry.f}g` +
+            `\n🎯 今日剩余额度：约 ${remainKcal} kcal｜蛋白缺口 ${Math.max(0, remainP)}g` +
+            (stockLogs.length ? `\n🧊 库存已同步：${stockLogs.join('，')}` : '') +
+            (notes.length ? `\n\n${notes.join('\n')}` : ''),
+          tags: [`${mealName} ${entry.kcal} kcal`, `蛋白 ${entry.p}g`, `碳水 ${entry.c}g`],
+        };
+      }
+    }
+
+    // G. 兜底温和提示
+    return {
+      text:
+        '我听明白啦，不过这句话里我还没识别出具体的食材数量或指令～\n你可以这样直接告诉我：\n' +
+        '• 买菜入库：“刚买了20个鸡蛋、300g包菜、2盒牛奶”\n' +
+        '• 吃饭记账：“早上吃了1个去皮蒸鸡腿，50g小米煎饼，200ml牛奶”\n' +
+        '• 清空食材：“西葫芦用完了”\n' +
+        '• 定制食谱：“帮我配明天律师便当”\n' +
+        '• 记体征：“晨重 82.8 空腹” 或 “餐前血糖 4.9”\n\n' +
+        '（如果你去「设置」页填上 DeepSeek 或 Gemini 的 API Key，还能开启完全自由的 AI 深度对话哦！）',
+      tags: ['本地智能引擎', '支持零配置使用'],
+    };
+  }
+
+  // ==================== 5. 深度接入 DeepSeek / Gemini 大模型（支持自动读写库存与台账） ====================
+  function buildSystemPrompt(mode = 'chat') {
+    const stockSummary = state.inventory
+      .filter((i) => i.qty > 0)
+      .map((i) => `${i.name}:${i.qty}${i.unit}(${i.freshness})`)
+      .join('、');
+    const outSummary = state.inventory
+      .filter((i) => i.qty <= 0)
+      .map((i) => i.name)
+      .join('、');
+    const totals = getTodayTotals();
+    const todayMeals = getTodayMeals()
+      .map((m) => `${m.mealType}:${m.summary}(${m.kcal}kcal,蛋白${m.p}g,碳水${m.c}g)`)
+      .join('；');
+    const latestWeight = [...state.weights].reverse().find((w) => w.standard) || state.weights[state.weights.length - 1];
+
+    const baseProfile = `你是用户的专属「稳糖食谱与冰箱库存管家」。
+【用户核心档案】
+- 29岁女性，律师，身高163cm，当前标准晨重 ${latestWeight ? latestWeight.kg : 83.0}kg（2025年12月起点90.4kg，第一阶段目标80.0kg）。
+- 医学与安全边界（严格区分已确认事实与风险提示，绝不将推测当作正式确诊）：
+  1) 空腹血糖4.94 mmol/L、OGTT 2h血糖6.24 mmol/L（均正常，未达糖尿病前期血糖切点）；
+  2) HOMA-IR约3.4，提示胰岛素抵抗倾向，建议减重与控制精制碳水；
+  3) 既往有漏午餐后指尖血糖3.4 mmol/L低血糖记录（头晕冷汗手抖），严禁断食、漏餐、极低碳水或空腹运动；若提及血糖<3.9必须提醒立即补15g快糖并15分钟复测；
+  4) 轻度胃炎史，宜清淡护胃、忌长期空腹与过度辛辣油腻。
+- 饮食与便当铁律：
+  1) 工作日带饭：不要汤类，必须干爽、第二天微波复热口感好；
+  2) 生彩椒喜欢洗净擦干、保持整颗不去蒂不切开冷藏生吃；
+  3) 发芽土豆已废弃严禁推荐；冷冻豆角务必提醒先沸水煮5-6分钟彻底熟透；鸡腿务必提醒去皮去黄油；
+  4) 食谱必须给精确食材克重（区分生重/熟重）、食用油克数（约8g）、备菜与烹饪步骤，并提醒进食顺序「先菜→后肉蛋→最后主食」。
+【今日实时数据】
+- 每日参考目标：1600 kcal｜蛋白质 108g｜碳水 165g｜脂肪 54g
+- 今日已摄入：${totals.kcal} kcal｜蛋白质 ${totals.p.toFixed(1)}g｜碳水 ${totals.c.toFixed(1)}g｜脂肪 ${totals.f.toFixed(1)}g
+- 今日已记录餐次：${todayMeals || '暂无'}
+- 当前冰箱有货库存：${stockSummary || '暂无'}
+- 当前明确无货/已清空：${outSummary || '无'}`;
+
+    if (mode === 'recipe') {
+      return `${baseProfile}
+
+请严格只基于“当前冰箱有货库存”和“今日剩余热量/蛋白质/碳水额度”，为用户定制 2 套不同的专属食谱方案（绝对不要使用已清空无货的食材）。
+每套方案必须清楚写出：
+1. 菜名 + 估算热量与三大营养素（kcal / 蛋白g / 碳水g / 脂肪g）
+2. 精确食材克重（标明生重/熟重及用油8g）
+3. 简明备菜步骤与干爽烹饪步骤
+4. 稳糖/便当/护胃贴士
+用清晰易读的中文纯文本排版（不要输出 JSON）。`;
+    }
+
+    return `${baseProfile}
+
+【重要：自动同步数据库协议】
+当用户在这条消息中提到：
+1) 买了/新增/扔了/用完某些食材；
+2) 吃了/喝了某顿饭或零食；
+3) 称了体重或测了血糖；
+请你先用温暖、专业、简洁的中文回复用户（含营养估算、稳糖建议或食谱），然后在回复的最末尾附加一个 \`\`\`action 代码块（严格合法 JSON，不要注释），让我自动更新她的本地冰箱库存和健康台账！如果只是普通聊天或问建议没有数据变动，就不要输出 action 代码块。
+
+action 代码块格式如下（仅包含本次发生变动的字段）：
+\`\`\`action
+{
+  "inventory_changes": [
+    {"name": "鸡蛋", "delta": 20, "unit": "个", "cat": "protein", "note": "新买入库"},
+    {"name": "鸡腿", "delta": -1, "unit": "个"}
+  ],
+  "clear_items": ["瘦牛肉"],
+  "meal_log": {
+    "mealType": "早餐",
+    "summary": "去皮蒸鸡腿1个 + 小米煎饼50g + 牛奶200ml",
+    "kcal": 458,
+    "p": 36.2,
+    "c": 45.4,
+    "f": 13.8
+  },
+  "weight_log": {"kg": 82.8, "standard": true, "note": "空腹排便后"},
+  "glucose_log": {"value": 4.9, "type": "餐前指尖", "symptom": "无不适"}
+}
+\`\`\`
+注意：入库 delta 为正数，吃掉/消耗 delta 为负数；如果同时记了餐且消耗了家里食材，请同时给出 meal_log 和对应的负数 inventory_changes。`;
+  }
+
+  function buildRecentHistoryForAI() {
+    return state.messages
+      .filter((m) => m.id !== 'm_welcome')
+      .slice(-8)
+      .map((m) => ({
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: m.text,
+      }));
+  }
+
+  async function callExternalAI(userText, mode = 'chat') {
+    const provider = state.settings.provider;
+    const sysPrompt = buildSystemPrompt(mode);
+    const history = mode === 'chat' ? buildRecentHistoryForAI() : [];
+
+    if (provider === 'deepseek' && state.settings.deepseekKey) {
+      const messages = [{ role: 'system', content: sysPrompt }, ...history];
+      if (!history.length || history[history.length - 1].content !== userText) {
+        messages.push({ role: 'user', content: userText });
+      }
+      const resp = await fetch('https://api.deepseek.com/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.settings.deepseekKey.trim()}`,
+        },
+        body: JSON.stringify({
+          model: 'deepseek-chat',
+          temperature: mode === 'recipe' ? 0.6 : 0.35,
+          messages,
+        }),
+      });
+      if (!resp.ok) {
+        let detail = `状态码 ${resp.status}`;
+        try {
+          const errJson = await resp.json();
+          if (errJson?.error?.message) detail = errJson.error.message;
+        } catch {}
+        throw new Error(`DeepSeek 接口错误：${detail}`);
+      }
+      const data = await resp.json();
+      return data.choices?.[0]?.message?.content || 'DeepSeek 未返回内容';
+    }
+
+    if (provider === 'gemini' && state.settings.geminiKey) {
+      const key = encodeURIComponent(state.settings.geminiKey.trim());
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
+      const contents = history.map((h) => ({
+        role: h.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: h.content }],
+      }));
+      if (!contents.length || contents[contents.length - 1].parts[0].text !== userText) {
+        contents.push({ role: 'user', parts: [{ text: userText }] });
+      }
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          contents,
+          generationConfig: { temperature: mode === 'recipe' ? 0.6 : 0.35 },
+        }),
+      });
+      if (!resp.ok) {
+        let detail = `状态码 ${resp.status}`;
+        try {
+          const errJson = await resp.json();
+          if (errJson?.error?.message) detail = errJson.error.message;
+        } catch {}
+        throw new Error(`Gemini 接口错误：${detail}`);
+      }
+      const data = await resp.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Gemini 未返回内容';
+    }
+
+    return null;
+  }
+
+  function applyAIActionBlock(rawReply) {
+    const actionMatch = rawReply.match(/```action\s*([\s\S]*?)```/i);
+    const cleanText = rawReply.replace(/```action\s*[\s\S]*?```/gi, '').trim();
+    const tags = [];
+    let isDanger = false;
+
+    if (!actionMatch) {
+      return { cleanText, tags, isDanger };
+    }
+
+    try {
+      const payload = JSON.parse(actionMatch[1].trim());
+
+      if (Array.isArray(payload.clear_items)) {
+        for (const name of payload.clear_items) {
+          const meta = findFoodMeta(name);
+          const canonical = meta ? meta.name : name;
+          const inv = state.inventory.find((i) => i.name === canonical);
+          if (inv) {
+            inv.qty = 0;
+            inv.freshness = 'out';
+            tags.push(`已清空 ${canonical}`);
+          }
+        }
+      }
+
+      if (Array.isArray(payload.inventory_changes)) {
+        for (const ch of payload.inventory_changes) {
+          if (!ch?.name || typeof ch.delta !== 'number' || ch.delta === 0) continue;
+          const res = adjustInventory(ch.name, ch.delta, ch.unit, ch.cat, ch.note);
+          if (res) {
+            const sign = res.delta > 0 ? '+' : '';
+            tags.push(`${res.name} ${sign}${res.delta}${res.unit}`);
+          }
+        }
+      }
+
+      if (payload.meal_log && payload.meal_log.summary) {
+        const ml = payload.meal_log;
+        state.meals.unshift({
+          id: 'meal_' + Date.now(),
+          date: getTodayStr(),
+          time: getTimeStr(),
+          mealType: ml.mealType || inferMealTypeByClock(ml.summary),
+          summary: ml.summary,
+          kcal: Math.round(Number(ml.kcal) || 0),
+          p: +(Number(ml.p) || 0).toFixed(1),
+          c: +(Number(ml.c) || 0).toFixed(1),
+          f: +(Number(ml.f) || 0).toFixed(1),
+        });
+        tags.push(`已记${ml.mealType || '饮食'} ${Math.round(Number(ml.kcal) || 0)} kcal`);
+      }
+
+      if (payload.weight_log && typeof payload.weight_log.kg === 'number') {
+        const wl = payload.weight_log;
+        state.weights.push({
+          id: 'w_' + Date.now(),
+          date: getTodayStr(),
+          kg: wl.kg,
+          standard: wl.standard !== false,
+          note: wl.note || (wl.standard !== false ? '标准晨重' : '非标准称重'),
+        });
+        tags.push(`体重 ${wl.kg}kg`);
+      }
+
+      if (payload.glucose_log && typeof payload.glucose_log.value === 'number') {
+        const gl = payload.glucose_log;
+        state.glucoses.unshift({
+          id: 'g_' + Date.now(),
+          time: `${getTodayStr()} ${getTimeStr()}`,
+          type: gl.type || '指尖血糖',
+          value: gl.value,
+          symptom: gl.symptom || '无明显不适',
+        });
+        tags.push(`血糖 ${gl.value} mmol/L`);
+        if (gl.value < 3.9) isDanger = true;
+      }
+
+      saveState();
+    } catch (e) {
+      console.warn('解析 AI action 块失败:', e);
+    }
+
+    return { cleanText, tags, isDanger };
+  }
+
+  async function testAIConnection() {
+    const provider = $('settingProvider').value;
+    const dsKey = $('settingDeepseekKey').value.trim();
+    const gmKey = $('settingGeminiKey').value.trim();
+    const statusEl = $('apiTestStatus');
+
+    state.settings.provider = provider;
+    state.settings.deepseekKey = dsKey;
+    state.settings.geminiKey = gmKey;
+    saveState();
+    renderHeaderStatus();
+
+    if (provider === 'local') {
+      if (statusEl) statusEl.textContent = '当前选择的是「内置本地智能引擎」，无需网络连接，已直接就绪！';
+      showToast('本地引擎已就绪');
+      return;
+    }
+    if (provider === 'deepseek' && !dsKey) {
+      if (statusEl) statusEl.textContent = '请先粘贴你的 DeepSeek API Key（以 sk- 开头）后再测试。';
+      return;
+    }
+    if (provider === 'gemini' && !gmKey) {
+      if (statusEl) statusEl.textContent = '请先粘贴你的 Gemini API Key（以 AIza 开头）后再测试。';
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = '正在连接测试，请稍等 2-3 秒...';
+    const btn = $('testApiBtn');
+    if (btn) btn.disabled = true;
+
+    try {
+      const reply = await callExternalAI('你好，这是一次连通性测试，请简短回复“稳糖管家已成功接通！”', 'recipe');
+      if (statusEl) {
+        statusEl.style.color = 'var(--brand)';
+        statusEl.textContent = `✅ 连接成功！AI 回复：${reply.slice(0, 60)}`;
+      }
+      showToast('API Key 测试连接成功！');
+    } catch (err) {
+      if (statusEl) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent =
+          `❌ 连接失败：${err.message}` +
+          (provider === 'gemini'
+            ? '（提示：国内网络直连 Gemini 通常需要代理，建议改用 DeepSeek 国内直连最稳）'
+            : '（请检查 Key 是否复制完整、DeepSeek 账户是否有余额）');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  // ==================== 6. UI 渲染与交互绑定 ====================
+  let currentTab = 'chat';
+  let invFilter = 'all';
+  let currentRecipeMeal = 'lunch';
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function showToast(msg) {
+    const el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderHeaderStatus() {
+    const badge = $('engineBadge');
+    const dot = $('engineDot');
+    const label = $('engineLabel');
+    if (!badge) return;
+    const p = state.settings.provider;
+    if (p === 'deepseek' && state.settings.deepseekKey) {
+      dot.className = 'status-dot ai';
+      label.textContent = 'DeepSeek 已接入';
+    } else if (p === 'gemini' && state.settings.geminiKey) {
+      dot.className = 'status-dot ai';
+      label.textContent = 'Gemini 已接入';
+    } else {
+      dot.className = 'status-dot';
+      label.textContent = '本地智能引擎';
+    }
+  }
+
+  function renderMacroStrip() {
+    const totals = getTodayTotals();
+    const t = USER_PROFILE.dailyTargets;
+
+    const setBar = (valId, barId, val, target, cls) => {
+      const el = $(valId);
+      const bar = $(barId);
+      if (!el || !bar) return;
+      el.innerHTML = `${Math.round(val)} <span class="macro-target">/ ${target}</span>`;
+      const pct = Math.min(100, Math.round((val / target) * 100));
+      bar.style.width = `${pct}%`;
+      bar.className = `progress-fill ${val > target * 1.1 ? 'over' : cls}`;
+    };
+
+    setBar('valKcal', 'barKcal', totals.kcal, t.kcal, '');
+    setBar('valProtein', 'barProtein', totals.p, t.protein, 'protein');
+    setBar('valCarb', 'barCarb', totals.c, t.carb, 'carb');
+
+    // 更新防低血糖安全条
+    const strip = $('safetyStrip');
+    if (!strip) return;
+    const meals = getTodayMeals();
+    const lastGlucose = state.glucoses[0];
+    if (lastGlucose && lastGlucose.time.startsWith(getTodayStr()) && lastGlucose.value < 3.9) {
+      strip.className = 'safety-strip danger';
+      strip.innerHTML = `<div><strong>⚠️ 今日低血糖警戒（${lastGlucose.value} mmol/L）</strong>：请务必按 15g 快糖原则处理并 15 分钟复测，今天绝对不要跳过任何一顿正餐。</div>`;
+    } else if (meals.length === 0) {
+      strip.className = 'safety-strip';
+      strip.innerHTML = `<div><strong>稳糖防漏餐提示</strong>：今天尚未记录进食。今早吃<strong>去皮蒸鸡腿</strong>时记得配约 50g 小米煎饼，避免空腹或纯肉吃到中午血糖偏低。</div>`;
+    } else {
+      const remainKcal = Math.max(0, t.kcal - totals.kcal);
+      const last = meals[0];
+      strip.className = 'safety-strip safe';
+      strip.innerHTML = `<div><strong>今日稳糖护航中</strong>：最近一餐 ${last.time}（${last.mealType}），今日还可安心吃约 <strong>${remainKcal} kcal</strong>；15:30 记得吃稳糖加餐切断长空腹。</div>`;
+    }
+  }
+
+  function renderChat() {
+    const feed = $('chatFeed');
+    if (!feed) return;
+    feed.innerHTML = state.messages
+      .map((m) => {
+        const tagsHtml = m.tags?.length
+          ? `<div class="msg-tag-list">${m.tags
+              .map((t) => `<span class="pill-tag ${m.isDanger ? 'red' : t.includes('清空') ? 'orange' : 'green'}">${escapeHtml(t)}</span>`)
+              .join('')}</div>`
+          : '';
+        const actionHtml = m.recipeAction
+          ? `<div class="msg-card-actions">
+               <button class="btn btn-primary btn-sm" data-adopt-meal="${m.recipeAction.mealType}" data-adopt-id="${m.recipeAction.recipeId}">✅ 照这个做（记餐+扣库存）</button>
+               <button class="btn btn-secondary btn-sm" data-goto-tab="recipes">查看全部备选方案</button>
+             </div>`
+          : '';
+        return `
+          <div class="msg-row ${m.role}">
+            <div class="msg-bubble">${escapeHtml(m.text)}${tagsHtml}${actionHtml}</div>
+            <div class="msg-meta">${m.role === 'user' ? '我' : '稳糖管家'} · ${m.time}</div>
+          </div>`;
+      })
+      .join('');
+
+    // 绑定聊天内快捷按钮
+    feed.querySelectorAll('[data-goto-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.gotoTab));
+    });
+    feed.querySelectorAll('[data-adopt-id]').forEach((btn) => {
+      btn.addEventListener('click', () => adoptRecipeById(btn.dataset.adoptMeal, btn.dataset.adoptId));
+    });
+  }
+
+  function renderInventory() {
+    const grid = $('inventoryGrid');
+    if (!grid) return;
+    const catLabels = { protein: '蛋白质', veg: '蔬菜', carb: '主食', dairy: '奶制品', fruit: '水果', condiment: '调料' };
+    const freshBadges = {
+      priority: '<span class="pill-tag orange">鲜菜优先</span>',
+      frozen: '<span class="pill-tag">冷冻</span>',
+      fresh: '<span class="pill-tag green">新鲜</span>',
+      out: '<span class="pill-tag red">已空/待补货</span>',
+    };
+
+    const filtered = state.inventory.filter((i) => invFilter === 'all' || i.cat === invFilter);
+    const inStockCount = state.inventory.filter((i) => i.qty > 0).length;
+    const sub = $('invSummaryText');
+    if (sub) sub.textContent = `当前有库存 ${inStockCount} 项（已剔除发芽土豆、已清空牛肉）`;
+
+    if (!filtered.length) {
+      grid.innerHTML = `<div class="card" style="text-align:center;color:var(--ink-muted)">该分类暂无食材，可在对话里说“刚买了...”或点右上角添加。</div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((item) => {
+        const step = item.unit === 'g' || item.unit === 'ml' ? 50 : 1;
+        return `
+          <div class="inv-item ${item.qty <= 0 ? 'out' : ''}">
+            <div class="inv-main">
+              <div class="inv-name-row">
+                <span class="inv-name">${escapeHtml(item.name)}</span>
+                <span class="pill-tag">${catLabels[item.cat] || '食材'}</span>
+                ${freshBadges[item.qty <= 0 ? 'out' : item.freshness] || ''}
+              </div>
+              <div class="inv-note">${escapeHtml(item.note || '')}</div>
+            </div>
+            <div class="qty-stepper">
+              <button class="step-btn" data-inv-dec="${item.id}" data-step="${step}" aria-label="减少">−</button>
+              <div class="qty-display">${item.qty}${item.unit}</div>
+              <button class="step-btn" data-inv-inc="${item.id}" data-step="${step}" aria-label="增加">+</button>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    grid.querySelectorAll('[data-inv-dec]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = state.inventory.find((x) => x.id === b.dataset.invDec);
+        if (!it) return;
+        const step = parseFloat(b.dataset.step);
+        it.qty = Math.max(0, +(it.qty - step).toFixed(1));
+        if (it.qty === 0) it.freshness = 'out';
+        saveState();
+        renderInventory();
+        renderRecipes();
+      });
+    });
+
+    grid.querySelectorAll('[data-inv-inc]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = state.inventory.find((x) => x.id === b.dataset.invInc);
+        if (!it) return;
+        const step = parseFloat(b.dataset.step);
+        it.qty = +(it.qty + step).toFixed(1);
+        if (it.freshness === 'out') it.freshness = 'fresh';
+        saveState();
+        renderInventory();
+        renderRecipes();
+      });
+    });
+  }
+
+  function renderRecipes() {
+    const container = $('recipeList');
+    if (!container) return;
+
+    $('optDryMode').checked = state.settings.bentoDryMode;
+    $('optPriorityFresh').checked = state.settings.priorityFresh;
+    $('optWholePepper').checked = state.settings.includeWholePepper;
+
+    const recs = generateRecipes(currentRecipeMeal);
+    container.innerHTML = recs
+      .map(
+        (r) => `
+        <article class="recipe-card">
+          <div class="recipe-header">
+            <div>
+              <span class="pill-tag green" style="margin-bottom:6px">${escapeHtml(r.badge)}</span>
+              <h3 class="recipe-title">${escapeHtml(r.title)}</h3>
+            </div>
+            ${r.kcal > 0 ? `<div class="recipe-kcal">${r.kcal} kcal</div>` : ''}
+          </div>
+          ${
+            r.kcal > 0
+              ? `<div class="recipe-macros">
+                   <span>蛋白质 <strong>${r.p}g</strong></span>
+                   <span>碳水 <strong>${r.c}g</strong></span>
+                   <span>脂肪 <strong>${r.f}g</strong></span>
+                   <span>顺序：先菜 → 后肉蛋 → 主食</span>
+                 </div>`
+              : ''
+          }
+          <div class="recipe-section-label">精确食材克重（已对照你当前冰箱库存）</div>
+          <ul class="ing-list">
+            ${r.items.map((i) => `<li><strong>${escapeHtml(i.name)}</strong><span>${escapeHtml(i.display)}</span></li>`).join('')}
+          </ul>
+          <div class="recipe-section-label">备菜准备</div>
+          <ol class="step-list">${r.prep.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ol>
+          <div class="recipe-section-label">干爽烹饪步骤</div>
+          <ol class="step-list">${r.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
+          <div class="recipe-tip">${escapeHtml(r.tip)}</div>
+          ${
+            r.kcal > 0
+              ? `<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+                   <button class="btn btn-primary" data-adopt-recipe="${r.id}">✅ 照这个做（记入今日饮食并自动扣库存）</button>
+                 </div>`
+              : ''
+          }
+        </article>`
+      )
+      .join('');
+
+    container.querySelectorAll('[data-adopt-recipe]').forEach((btn) => {
+      btn.addEventListener('click', () => adoptRecipeById(currentRecipeMeal, btn.dataset.adoptRecipe));
+    });
+  }
+
+  function adoptRecipeById(mealTypeKey, recipeId) {
+    const recs = generateRecipes(mealTypeKey);
+    const rec = recs.find((r) => r.id === recipeId);
+    if (!rec || rec.kcal <= 0) return;
+
+    const mealLabelMap = { breakfast: '早餐', lunch: '午餐', snack: '下午加餐', dinner: '晚餐' };
+    const deductedNames = [];
+    for (const item of rec.items) {
+      if (item.deduct) {
+        const res = adjustInventory(item.deduct.name, -item.deduct.amount, item.deduct.unit);
+        if (res) deductedNames.push(`${res.name}余${res.now}${res.unit}`);
+      }
+    }
+
+    state.meals.unshift({
+      id: 'meal_' + Date.now(),
+      date: getTodayStr(),
+      time: getTimeStr(),
+      mealType: mealLabelMap[mealTypeKey] || '正餐',
+      summary: rec.title,
+      kcal: rec.kcal,
+      p: rec.p,
+      c: rec.c,
+      f: rec.f,
+    });
+
+    state.messages.push({
+      id: 'm_adopt_' + Date.now(),
+      role: 'bot',
+      time: getTimeStr(),
+      text: `✅ 已采纳【${rec.title}】并记入今日${mealLabelMap[mealTypeKey] || '正餐'}（${rec.kcal} kcal｜蛋白 ${rec.p}g｜碳水 ${rec.c}g）。\n🧊 冰箱库存已自动扣减：${deductedNames.join('，')}`,
+      tags: ['已记入饮食', '库存已扣减'],
+    });
+
+    saveState();
+    renderAll();
+    showToast('已记入今日饮食并自动扣减库存！');
+  }
+
+  function renderLogs() {
+    // 今日饮食列表
+    const mealList = $('todayMealList');
+    const meals = getTodayMeals();
+    if (mealList) {
+      if (!meals.length) {
+        mealList.innerHTML = `<div class="log-sub" style="padding:8px 0">今天还没有饮食记录。去「一句话管家」点一下“记今早蒸鸡腿”试试看！</div>`;
+      } else {
+        mealList.innerHTML = meals
+          .map(
+            (m) => `
+            <div class="log-row">
+              <div>
+                <div class="log-title"><span class="pill-tag green">${escapeHtml(m.mealType)}</span> ${escapeHtml(m.summary)}</div>
+                <div class="log-sub">${m.time} · 蛋白 ${m.p}g · 碳水 ${m.c}g · 脂肪 ${m.f}g</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="log-num">${m.kcal} kcal</div>
+                <button class="btn btn-danger-ghost btn-sm" data-del-meal="${m.id}">删</button>
+              </div>
+            </div>`
+          )
+          .join('');
+        mealList.querySelectorAll('[data-del-meal]').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.meals = state.meals.filter((x) => x.id !== b.dataset.delMeal);
+            saveState();
+            renderAll();
+            showToast('已删除该条饮食记录');
+          });
+        });
+      }
+    }
+
+    // 体重列表
+    const wList = $('weightLogList');
+    if (wList) {
+      const sorted = [...state.weights].reverse().slice(0, 8);
+      wList.innerHTML = sorted
+        .map(
+          (w) => `
+          <div class="log-row">
+            <div>
+              <div class="log-title">${w.date} ${w.standard ? '<span class="pill-tag green">标准晨重</span>' : '<span class="pill-tag orange">非标准</span>'}</div>
+              <div class="log-sub">${escapeHtml(w.note || '')}</div>
+            </div>
+            <div class="log-num">${Number(w.kg).toFixed(1)} kg</div>
+          </div>`
+        )
+        .join('');
+    }
+
+    // 血糖列表
+    const gList = $('glucoseLogList');
+    if (gList) {
+      gList.innerHTML = state.glucoses
+        .slice(0, 8)
+        .map(
+          (g) => `
+          <div class="log-row">
+            <div>
+              <div class="log-title">${escapeHtml(g.type)} ${g.value < 3.9 ? '<span class="pill-tag red">偏低警戒</span>' : '<span class="pill-tag green">正常区间</span>'}</div>
+              <div class="log-sub">${escapeHtml(g.time)} · ${escapeHtml(g.symptom || '')}</div>
+            </div>
+            <div class="log-num" style="color:${g.value < 3.9 ? 'var(--danger)' : 'var(--brand)'}">${g.value} mmol/L</div>
+          </div>`
+        )
+        .join('');
+    }
+  }
+
+  function renderSettings() {
+    $('settingProvider').value = state.settings.provider;
+    $('settingDeepseekKey').value = state.settings.deepseekKey || '';
+    $('settingGeminiKey').value = state.settings.geminiKey || '';
+    if ($('settingCloudToken')) $('settingCloudToken').value = cloudCfg.token || '';
+    if ($('settingAutoSync')) $('settingAutoSync').checked = cloudCfg.autoSync !== false;
+    if (cloudCfg.token) {
+      setSyncUI('ok');
+    } else {
+      setSyncUI('off');
+    }
+  }
+
+  function renderAll() {
+    renderHeaderStatus();
+    renderMacroStrip();
+    renderChat();
+    renderInventory();
+    renderRecipes();
+    renderLogs();
+    renderSettings();
+  }
+
+  function switchTab(tabName) {
+    currentTab = tabName;
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${tabName}`));
+    document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+    if (tabName === 'recipes') renderRecipes();
+    if (tabName === 'inventory') renderInventory();
+    if (tabName === 'logs') renderLogs();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ==================== 7. 对话提交主流程 & AI 创意食谱 ====================
+  async function generateAIRecipe() {
+    const outBox = $('aiRecipeOutput');
+    const btn = $('aiRecipeBtn');
+    const hasConfiguredAI =
+      (state.settings.provider === 'deepseek' && state.settings.deepseekKey) ||
+      (state.settings.provider === 'gemini' && state.settings.geminiKey);
+
+    if (!hasConfiguredAI) {
+      showToast('请先在「AI与备份」页填入 DeepSeek 或 Gemini 的 API Key！');
+      switchTab('settings');
+      return;
+    }
+
+    const mealMap = { breakfast: '早餐', lunch: '律师工作日干爽便当（午餐）', snack: '下午15:30防低血糖稳糖加餐', dinner: '晚餐（可顺手多备一份明日便当）' };
+    const prompt = `请根据我冰箱当前剩余库存，为我定制【${mealMap[currentRecipeMeal] || '正餐'}】食谱。` +
+      `干爽无汤模式：${state.settings.bentoDryMode ? '必须干爽无汤、适合微波复热' : '常规即可'}；` +
+      `优先消耗临期鲜菜：${state.settings.priorityFresh ? '是' : '否'}；` +
+      `是否配整颗生彩椒：${state.settings.includeWholePepper ? '是，请注明洗净擦干整颗不切开' : '可选'}。`;
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '✨ AI 正在翻你的冰箱配菜中...';
+    }
+    if (outBox) {
+      outBox.style.display = 'block';
+      outBox.innerHTML = `<div class="recipe-card"><div class="section-sub">正在呼叫 ${state.settings.provider === 'deepseek' ? 'DeepSeek' : 'Gemini'} 按你当前冰箱库存与今日热量缺口定制食谱，请稍等几秒...</div></div>`;
+    }
+
+    try {
+      const reply = await callExternalAI(prompt, 'recipe');
+      if (outBox) {
+        outBox.innerHTML = `
+          <article class="recipe-card" style="border-color:var(--brand)">
+            <div class="recipe-header">
+              <div>
+                <span class="pill-tag green" style="margin-bottom:6px">✨ ${state.settings.provider === 'deepseek' ? 'DeepSeek' : 'Gemini'} 实时定制</span>
+                <h3 class="recipe-title">AI 为你量身定制的${mealMap[currentRecipeMeal] || '食谱'}</h3>
+              </div>
+            </div>
+            <div style="white-space:pre-wrap;font-size:13.5px;line-height:1.68;color:var(--ink-primary)">${escapeHtml(reply)}</div>
+          </article>`;
+      }
+      showToast('AI 食谱定制完成！');
+    } catch (err) {
+      if (outBox) {
+        outBox.innerHTML = `<div class="safety-strip danger"><div><strong>AI 食谱调用失败</strong>：${escapeHtml(err.message)}（你仍可直接使用下方本地引擎食谱）</div></div>`;
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '✨ 让 DeepSeek / Gemini 按现有冰箱定制创意食谱';
+      }
+    }
+  }
+
+  async function handleSendMessage(customText) {
+    const input = $('chatInput');
+    const text = (customText !== undefined ? customText : input.value).trim();
+    if (!text) return;
+
+    if (customText === undefined) {
+      input.value = '';
+      input.style.height = 'auto';
+    }
+
+    state.messages.push({
+      id: 'u_' + Date.now(),
+      role: 'user',
+      time: getTimeStr(),
+      text,
+    });
+    renderChat();
+    saveState();
+
+    const sendBtn = $('sendBtn');
+    sendBtn.disabled = true;
+    const origBtnText = sendBtn.textContent;
+
+    const hasConfiguredAI =
+      (state.settings.provider === 'deepseek' && state.settings.deepseekKey) ||
+      (state.settings.provider === 'gemini' && state.settings.geminiKey);
+
+    let finalReply;
+
+    if (hasConfiguredAI) {
+      // 优先使用真正的 DeepSeek / Gemini 大模型，并通过 action 协议自动读写冰箱库存、记餐、晨重与血糖！
+      sendBtn.textContent = '思考中...';
+      try {
+        const rawAI = await callExternalAI(text, 'chat');
+        const parsed = applyAIActionBlock(rawAI || '');
+        const providerTag = state.settings.provider === 'deepseek' ? 'DeepSeek AI' : 'Gemini AI';
+        finalReply = {
+          text: parsed.cleanText || '收到，已同步处理。',
+          tags: [...parsed.tags, providerTag],
+          isDanger: parsed.isDanger,
+        };
+      } catch (err) {
+        // 接口出错时无缝回退到本地引擎，不耽误记录
+        const localRes = processLocalCommand(text);
+        finalReply = {
+          text: `${localRes.text}\n\n（注：外部 AI 调用失败：${err.message}，已自动回退至本地智能引擎完成记录）`,
+          tags: [...(localRes.tags || []), '已回退本地引擎'],
+          isDanger: localRes.isDanger,
+          recipeAction: localRes.recipeAction,
+        };
+      }
+    } else {
+      // 未配置 API Key 时使用零配置本地中文智能引擎
+      finalReply = processLocalCommand(text);
+    }
+
+    state.messages.push({
+      id: 'b_' + Date.now(),
+      role: 'bot',
+      time: getTimeStr(),
+      text: finalReply.text,
+      tags: finalReply.tags,
+      isDanger: finalReply.isDanger,
+      recipeAction: finalReply.recipeAction,
+    });
+
+    saveState();
+    renderAll();
+    sendBtn.disabled = false;
+    sendBtn.textContent = origBtnText;
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  }
+
+  // ==================== 8. 初始化事件监听器 ====================
+  function initEvents() {
+    // 导航切换
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    $('engineBadge').addEventListener('click', () => switchTab('settings'));
+
+    // 发送对话
+    $('sendBtn').addEventListener('click', () => handleSendMessage());
+    $('chatInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSendMessage();
+      }
+    });
+
+    // 快捷场景 Chip
+    document.querySelectorAll('[data-quick-msg]').forEach((chip) => {
+      chip.addEventListener('click', () => handleSendMessage(chip.dataset.quickMsg));
+    });
+
+    // 库存分类筛选
+    document.querySelectorAll('[data-inv-filter]').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        invFilter = pill.dataset.invFilter;
+        document.querySelectorAll('[data-inv-filter]').forEach((p) => p.classList.toggle('active', p === pill));
+        renderInventory();
+      });
+    });
+
+    // 手动添加食材弹窗
+    $('openAddInvBtn').addEventListener('click', () => $('addInvModal').classList.add('open'));
+    $('closeAddInvBtn').addEventListener('click', () => $('addInvModal').classList.remove('open'));
+    $('addInvModal').addEventListener('click', (e) => {
+      if (e.target === $('addInvModal')) $('addInvModal').classList.remove('open');
+    });
+    $('addInvForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('invNameInput').value.trim();
+      const qty = parseFloat($('invQtyInput').value);
+      const unit = $('invUnitInput').value;
+      const cat = $('invCatInput').value;
+      const note = $('invNoteInput').value.trim();
+      if (!name || isNaN(qty) || qty <= 0) return showToast('请填写正确的食材名称和数量');
+      adjustInventory(name, qty, unit, cat, note);
+      saveState();
+      renderAll();
+      $('addInvForm').reset();
+      $('addInvModal').classList.remove('open');
+      showToast(`已入库：${name} +${qty}${unit}`);
+    });
+
+    // 食谱餐次与选项切换
+    document.querySelectorAll('[data-recipe-meal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentRecipeMeal = btn.dataset.recipeMeal;
+        document.querySelectorAll('[data-recipe-meal]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderRecipes();
+      });
+    });
+
+    ['optDryMode', 'optPriorityFresh', 'optWholePepper'].forEach((id) => {
+      $(id).addEventListener('change', () => {
+        state.settings.bentoDryMode = $('optDryMode').checked;
+        state.settings.priorityFresh = $('optPriorityFresh').checked;
+        state.settings.includeWholePepper = $('optWholePepper').checked;
+        saveState();
+        renderRecipes();
+      });
+    });
+
+    if ($('aiRecipeBtn')) {
+      $('aiRecipeBtn').addEventListener('click', generateAIRecipe);
+    }
+
+    // 记体重表单
+    $('weightForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const kg = parseFloat($('weightValInput').value);
+      const standard = $('weightStdInput').value === 'yes';
+      const note = $('weightNoteInput').value.trim();
+      if (isNaN(kg) || kg < 35 || kg > 200) return showToast('请输入有效体重数值');
+      state.weights.push({
+        id: 'w_' + Date.now(),
+        date: getTodayStr(),
+        kg,
+        standard,
+        note: note || (standard ? '标准晨重（空腹排便后）' : '非标准称重'),
+      });
+      saveState();
+      $('weightForm').reset();
+      renderLogs();
+      showToast(`已记录体重 ${kg.toFixed(1)} kg`);
+    });
+
+    // 记血糖表单
+    $('glucoseForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = parseFloat($('glucoseValInput').value);
+      const type = $('glucoseTypeInput').value;
+      const symptom = $('glucoseSymptomInput').value.trim() || '无明显不适';
+      if (isNaN(val) || val < 1.5 || val > 30) return showToast('请输入有效血糖数值');
+      state.glucoses.unshift({
+        id: 'g_' + Date.now(),
+        time: `${getTodayStr()} ${getTimeStr()}`,
+        type,
+        value: val,
+        symptom,
+      });
+      saveState();
+      $('glucoseForm').reset();
+      renderAll();
+      if (val < 3.9) {
+        showToast('⚠️ 血糖偏低(<3.9)！请立刻补15g快糖并15分钟后复测！');
+      } else {
+        showToast(`已记录血糖 ${val} mmol/L`);
+      }
+    });
+
+    // 保存与测试 API 设置
+    $('saveSettingsBtn').addEventListener('click', () => {
+      state.settings.provider = $('settingProvider').value;
+      state.settings.deepseekKey = $('settingDeepseekKey').value.trim();
+      state.settings.geminiKey = $('settingGeminiKey').value.trim();
+      saveState();
+      renderHeaderStatus();
+      showToast('配置已保存在本机浏览器！');
+    });
+
+    if ($('testApiBtn')) {
+      $('testApiBtn').addEventListener('click', testAIConnection);
+    }
+
+    // 手机 + 电脑自动云同步绑定
+    if ($('syncBadge')) {
+      $('syncBadge').addEventListener('click', () => {
+        if (cloudCfg.token) {
+          syncWithCloud('smart', false);
+        } else {
+          switchTab('settings');
+          showToast('填好 GitHub 同步令牌即可开启手机+电脑自动同步');
+        }
+      });
+    }
+
+    if ($('saveCloudSyncBtn')) {
+      $('saveCloudSyncBtn').addEventListener('click', () => {
+        const token = $('settingCloudToken').value.trim();
+        cloudCfg.token = token;
+        cloudCfg.autoSync = $('settingAutoSync').checked;
+        if (!token) {
+          cloudCfg.gistId = '';
+          cloudCfg.lastSyncAt = '';
+          saveCloudCfg();
+          setSyncUI('off', '已关闭云同步，数据仅保存在当前设备。');
+          showToast('已关闭云同步');
+          return;
+        }
+        saveCloudCfg();
+        syncWithCloud('smart', false);
+      });
+    }
+
+    if ($('syncNowBtn')) {
+      $('syncNowBtn').addEventListener('click', () => {
+        const token = $('settingCloudToken').value.trim();
+        if (token) {
+          cloudCfg.token = token;
+          saveCloudCfg();
+        }
+        if (!cloudCfg.token) {
+          showToast('请先填入 GitHub 同步令牌');
+          return;
+        }
+        syncWithCloud('smart', false);
+      });
+    }
+
+    if ($('settingAutoSync')) {
+      $('settingAutoSync').addEventListener('change', () => {
+        cloudCfg.autoSync = $('settingAutoSync').checked;
+        saveCloudCfg();
+      });
+    }
+
+    // 导出 / 导入 / 重置数据
+    $('exportDataBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `稳糖食谱管家备份_${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已导出备份文件');
+    });
+
+    $('importDataInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (!parsed.inventory) throw new Error('格式不匹配');
+          state = Object.assign(createInitialState(), parsed);
+          saveState();
+          renderAll();
+          showToast('备份已成功恢复！');
+        } catch {
+          showToast('导入失败：请选择本应用导出的 JSON 备份文件');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    $('resetDataBtn').addEventListener('click', () => {
+      if (!confirm('确定要恢复到初始档案与库存状态吗？（未导出的新记录将被清空）')) return;
+      state = createInitialState();
+      saveState();
+      renderAll();
+      showToast('已重置为初始状态');
+    });
+  }
+
+  // 注册 PWA Service Worker
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initEvents();
+    renderAll();
+    // 启动时自动从私有云拉取另一台设备的最新记录
+    if (cloudCfg.token && cloudCfg.autoSync) {
+      syncWithCloud('smart', true);
+    }
+    // 切换回手机/电脑窗口时自动检查最新同步
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && cloudCfg.token && cloudCfg.autoSync) {
+        syncWithCloud('smart', true);
+      }
+    });
+  });
+})();
