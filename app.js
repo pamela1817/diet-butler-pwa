@@ -1413,10 +1413,12 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     return null;
   }
 
-  const GEMINI_FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+  const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
 
   async function callGeminiGenerateContent(apiKey, bodyObj, errPrefix = 'Gemini 接口错误') {
+    const cleanKey = String(apiKey || '').replace(/[\s'"]/g, '');
     let lastDetail = '';
+    let hadBusy = false;
     for (let round = 0; round < 2; round++) {
       for (const model of GEMINI_FALLBACK_MODELS) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -1424,7 +1426,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey,
+            'x-goog-api-key': cleanKey,
           },
           body: JSON.stringify(bodyObj),
         });
@@ -1439,7 +1441,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
           const errJson = await resp.json();
           if (errJson?.error?.message) detail = errJson.error.message;
         } catch {}
-        lastDetail = detail;
+        lastDetail = `[${model}] ${detail}`;
 
         const isBusyOrMissing =
           resp.status === 503 ||
@@ -1447,13 +1449,16 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
           resp.status === 404 ||
           /high demand|overloaded|unavailable|not found|no longer available/i.test(detail);
 
-        if (!isBusyOrMissing) {
-          throw new Error(`${errPrefix}：${detail}`);
+        if (isBusyOrMissing) {
+          hadBusy = true;
+          continue;
         }
-        // 当前模型高峰拥挤，自动切下一个备用 Gemini 模型
+        // 若前面的模型是高峰拥挤(说明 Key 有效)而当前备用模型报权限/密钥错，继续试下一个模型
+        if (hadBusy) continue;
+        throw new Error(`${errPrefix}：${lastDetail}`);
       }
       if (round === 0) {
-        await new Promise((r) => setTimeout(r, 1200));
+        await new Promise((r) => setTimeout(r, 1000));
       }
     }
     throw new Error(`${errPrefix}：Google 服务器当前高峰拥挤（${lastDetail}），请稍等几秒再试`);
