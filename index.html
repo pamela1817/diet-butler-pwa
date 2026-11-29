@@ -115,9 +115,21 @@
 
             <div id="chatFeed" class="chat-feed" aria-live="polite"></div>
 
-            <div class="chat-composer">
-              <textarea id="chatInput" rows="1" placeholder="说句话就行：如“买了20个鸡蛋” / “吃了1个蒸鸡腿和50g煎饼” / “明天便当吃什么”"></textarea>
-              <button id="sendBtn" class="send-btn" type="button">发送</button>
+            <div class="chat-composer-wrap">
+              <div id="chatImgPreviewBar" class="img-preview-bar" style="display:none">
+                <img id="chatImgPreview" class="img-preview-thumb" alt="待识别图片预览" />
+                <div class="img-preview-info">
+                  <div class="img-preview-title">已选图片 · 发送后自动识图入库/记餐</div>
+                  <div id="chatImgPreviewMeta" class="img-preview-meta">支持买菜订单截图、食物照片、营养表、体重秤截图</div>
+                </div>
+                <button id="clearChatImgBtn" class="img-preview-clear" type="button" title="移除图片">×</button>
+              </div>
+              <div class="chat-composer">
+                <input id="chatImageInput" type="file" accept="image/*" style="display:none" />
+                <button id="chatImageBtn" class="img-upload-btn" type="button" title="选手机截图 / 拍照识图">📷</button>
+                <textarea id="chatInput" rows="1" placeholder="说句话或点📷发截图/食物照：如“买了20个鸡蛋” / 发买菜订单截图自动入库"></textarea>
+                <button id="sendBtn" class="send-btn" type="button">发送</button>
+              </div>
             </div>
           </div>
         </section>
@@ -303,6 +315,59 @@
               <ol>
                 <li>浏览器打开 <span class="code-inline">aistudio.google.com</span> 登录谷歌账号。</li>
                 <li>点左上角「Get API key」→「Create API key」→ 复制 <span class="code-inline">AIza</span> 开头的字符粘贴到上面即可。</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="card section-stack">
+            <div class="section-head" style="margin-bottom:0">
+              <div>
+                <h2 class="section-title">📷 手机截图 & 食物照识图引擎（搭配 DeepSeek）</h2>
+                <p class="section-sub">DeepSeek 官方接口仅支持纯文字；配好下方识图引擎后，平时打字仍用 DeepSeek，发截图/照片会自动识图并同步入库、记餐或记体重</p>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field full">
+                <label for="settingVisionProvider">识图视觉模型</label>
+                <select id="settingVisionProvider" class="select">
+                  <option value="zhipu">智谱 AI · glm-4v-flash（强烈推荐：国内直连免费）</option>
+                  <option value="qwen">通义千问 · qwen-vl-plus（国内直连，阿里云百炼）</option>
+                  <option value="gemini">Google Gemini 2.5 Flash（直接复用上方 Gemini Key）</option>
+                  <option value="custom">自定义 OpenAI 兼容视觉接口（硅基流动等）</option>
+                </select>
+              </div>
+              <div class="field full" id="visionKeyField">
+                <label for="settingVisionKey">识图模型 API Key</label>
+                <input id="settingVisionKey" class="input" type="password" placeholder="粘贴对应平台的 API Key（如智谱 / 阿里云百炼 / 硅基流动）" />
+              </div>
+              <div class="field full" id="visionCustomFields" style="display:none">
+                <div class="form-grid" style="margin-top:0">
+                  <div class="field full">
+                    <label for="settingVisionBaseUrl">接口地址（完整 chat/completions URL）</label>
+                    <input id="settingVisionBaseUrl" class="input" type="text" placeholder="如 https://api.siliconflow.cn/v1/chat/completions" />
+                  </div>
+                  <div class="field full">
+                    <label for="settingVisionModel">视觉模型名称</label>
+                    <input id="settingVisionModel" class="input" type="text" placeholder="如 Qwen/Qwen2.5-VL-72B-Instruct" />
+                  </div>
+                </div>
+              </div>
+              <div class="field full" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:10px">
+                <button id="saveVisionBtn" class="btn btn-primary" style="flex:1" type="button">保存识图配置</button>
+                <button id="testVisionBtn" class="btn btn-warm" style="flex:1" type="button">📷 测试识图连通性</button>
+              </div>
+              <div class="field full">
+                <div id="visionTestStatus" class="section-sub" style="min-height:18px">未配置识图 Key。填好免费智谱 Key 后，点聊天框左侧 📷 即可发手机截图或拍照自动入库/记餐。</div>
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <h4>1 分钟获取免费识图 Key（智谱 glm-4v-flash，国内直连）</h4>
+              <ol>
+                <li>浏览器打开 <span class="code-inline">open.bigmodel.cn</span>，手机号注册/登录智谱开放平台。</li>
+                <li>点击右上角头像 →「API Keys」→「添加新的 API Key」，名字随便填（如“稳糖识图”）。</li>
+                <li>复制生成的 Key 粘贴到上方「识图模型 API Key」→ 点「保存识图配置」即可免费识图！</li>
               </ol>
             </div>
           </div>

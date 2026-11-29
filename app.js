@@ -113,6 +113,10 @@
         provider: 'local', // 'local' | 'deepseek' | 'gemini'
         deepseekKey: '',
         geminiKey: '',
+        visionProvider: 'zhipu', // 'zhipu' | 'qwen' | 'gemini' | 'custom'
+        visionKey: '',
+        visionBaseUrl: '',
+        visionModel: '',
         bentoDryMode: true,
         priorityFresh: true,
         includeWholePepper: true,
@@ -162,7 +166,10 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createInitialState();
       const parsed = JSON.parse(raw);
-      return Object.assign(createInitialState(), parsed);
+      const base = createInitialState();
+      const merged = Object.assign(base, parsed);
+      merged.settings = Object.assign(base.settings, parsed.settings || {});
+      return merged;
     } catch {
       return createInitialState();
     }
@@ -1182,6 +1189,273 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     return null;
   }
 
+  // ==================== 5.5 手机截图 & 食物照识图引擎 ====================
+  let pendingChatImage = null; // { dataUrl, thumbUrl, name, sizeKB }
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('读取图片失败'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('图片格式无法解析'));
+        img.onload = () => {
+          const drawScaled = (maxEdge, quality) => {
+            let { width, height } = img;
+            if (width > maxEdge || height > maxEdge) {
+              const ratio = Math.min(maxEdge / width, maxEdge / height);
+              width = Math.max(1, Math.round(width * ratio));
+              height = Math.max(1, Math.round(height * ratio));
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            return canvas.toDataURL('image/jpeg', quality);
+          };
+
+          const dataUrl = drawScaled(1280, 0.82);
+          const thumbUrl = drawScaled(320, 0.65);
+          const sizeKB = Math.round((dataUrl.length * 3) / 4 / 1024);
+          resolve({
+            dataUrl,
+            thumbUrl,
+            name: file.name || '手机截图.jpg',
+            sizeKB,
+          });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function updatePendingImageUI() {
+    const bar = $('chatImgPreviewBar');
+    const preview = $('chatImgPreview');
+    const meta = $('chatImgPreviewMeta');
+    if (!bar) return;
+    if (pendingChatImage) {
+      bar.style.display = 'flex';
+      if (preview) preview.src = pendingChatImage.thumbUrl;
+      if (meta) meta.textContent = `${pendingChatImage.name}（已压缩约 ${pendingChatImage.sizeKB} KB）· 可补充文字或直接发送`;
+    } else {
+      bar.style.display = 'none';
+      if (preview) preview.removeAttribute('src');
+    }
+  }
+
+  function clearPendingChatImage() {
+    pendingChatImage = null;
+    if ($('chatImageInput')) $('chatImageInput').value = '';
+    updatePendingImageUI();
+  }
+
+  async function handleSelectChatImage(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      showToast('请选择图片或截图文件');
+      return;
+    }
+    try {
+      pendingChatImage = await compressImageFile(file);
+      updatePendingImageUI();
+      showToast('图片已就绪，点发送即可识图！');
+    } catch (err) {
+      showToast(`图片处理失败：${err.message}`);
+    }
+  }
+
+  function getEffectiveVisionConfig() {
+    const s = state.settings;
+    const vp = s.visionProvider || 'zhipu';
+    if (vp === 'zhipu' && s.visionKey) {
+      return {
+        provider: 'zhipu',
+        label: '智谱 GLM-4V 识图',
+        url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+        model: 'glm-4v-flash',
+        key: s.visionKey.trim(),
+      };
+    }
+    if (vp === 'qwen' && s.visionKey) {
+      return {
+        provider: 'qwen',
+        label: '通义千问 VL 识图',
+        url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+        model: 'qwen-vl-plus',
+        key: s.visionKey.trim(),
+      };
+    }
+    if (vp === 'custom' && s.visionKey && s.visionBaseUrl && s.visionModel) {
+      return {
+        provider: 'custom',
+        label: `${s.visionModel.trim()} 识图`,
+        url: s.visionBaseUrl.trim(),
+        model: s.visionModel.trim(),
+        key: s.visionKey.trim(),
+      };
+    }
+    if (vp === 'gemini' && (s.visionKey || s.geminiKey)) {
+      return {
+        provider: 'gemini',
+        label: 'Gemini 识图',
+        key: (s.visionKey || s.geminiKey).trim(),
+      };
+    }
+    // 若用户未单独配识图，但主引擎已配了 Gemini，自动复用 Gemini 识图
+    if (s.geminiKey) {
+      return {
+        provider: 'gemini',
+        label: 'Gemini 识图',
+        key: s.geminiKey.trim(),
+      };
+    }
+    return null;
+  }
+
+  async function callVisionAI(userText, imageDataUrl) {
+    const cfg = getEffectiveVisionConfig();
+    if (!cfg) return null;
+
+    const visionAppendix = `
+
+【重要：图片与手机截图识别规则】
+用户上传了一张图片或手机截图，请你仔细识别图中内容，并严格按上方 action 协议输出数据变动：
+1) 若是买菜订单截图（如盒马、叮咚买菜、美团买菜、京东到家、超市小票等）：逐项识别所有食材名称与重量/数量（如 500g、10个、1盒），在 \`inventory_changes\` 中用正数 delta 批量入库；非食品日用品忽略。
+2) 若是食物照片、外食/便当照片或食品包装营养成分表：优先读取包装上的营养成分表，否则合理估算份量与热量/蛋白质/碳水/脂肪，给出稳糖点评，并在 \`meal_log\` 中记录（若明显消耗了冰箱现有食材可同时给负数 \`inventory_changes\`）。
+3) 若是体脂秤/健康 App 体重截图：提取体重数值（kg）写入 \`weight_log\`。
+4) 若是血糖仪/血糖 App 截图：提取血糖数值（mmol/L）写入 \`glucose_log\`（若 < 3.9 必须提醒 15g 快糖原则）。
+请先用简洁温暖的中文列出你从图中识别到的要点，再在末尾附上严格合法的 \`\`\`action JSON 代码块。`;
+
+    const sysPrompt = buildSystemPrompt('chat') + visionAppendix;
+    const promptText = userText || '请识别这张图片：如果是买菜订单/小票请提取食材入库，如果是食物/营养成分表请估算热量记餐，如果是体重或血糖截图请帮我记录。';
+
+    if (cfg.provider === 'gemini') {
+      const key = encodeURIComponent(cfg.key);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
+      const match = imageDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      const mimeType = match ? match[1] : 'image/jpeg';
+      const base64Data = match ? match[2] : imageDataUrl;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: promptText },
+                { inlineData: { mimeType, data: base64Data } },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0.3 },
+        }),
+      });
+      if (!resp.ok) {
+        let detail = `状态码 ${resp.status}`;
+        try {
+          const errJson = await resp.json();
+          if (errJson?.error?.message) detail = errJson.error.message;
+        } catch {}
+        throw new Error(`Gemini 识图接口错误：${detail}`);
+      }
+      const data = await resp.json();
+      return { text: data.candidates?.[0]?.content?.parts?.[0]?.text || 'Gemini 未返回内容', label: cfg.label };
+    }
+
+    // OpenAI 兼容视觉接口（智谱 GLM-4V / 通义千问 VL / 自定义）
+    const resp = await fetch(cfg.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cfg.key}`,
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        temperature: 0.3,
+        messages: [
+          { role: 'system', content: sysPrompt },
+          {
+            role: 'user',
+            content: [
+              { type: 'image_url', image_url: { url: imageDataUrl } },
+              { type: 'text', text: promptText },
+            ],
+          },
+        ],
+      }),
+    });
+    if (!resp.ok) {
+      let detail = `状态码 ${resp.status}`;
+      try {
+        const errJson = await resp.json();
+        if (errJson?.error?.message) detail = errJson.error.message;
+        else if (errJson?.message) detail = errJson.message;
+      } catch {}
+      throw new Error(`${cfg.label}错误：${detail}`);
+    }
+    const data = await resp.json();
+    const replyText = data.choices?.[0]?.message?.content;
+    return { text: typeof replyText === 'string' ? replyText : JSON.stringify(replyText || '未返回内容'), label: cfg.label };
+  }
+
+  async function testVisionConnection() {
+    const statusEl = $('visionTestStatus');
+    const btn = $('testVisionBtn');
+    // 先把界面当前值保存
+    state.settings.visionProvider = $('settingVisionProvider').value;
+    state.settings.visionKey = $('settingVisionKey').value.trim();
+    state.settings.visionBaseUrl = $('settingVisionBaseUrl').value.trim();
+    state.settings.visionModel = $('settingVisionModel').value.trim();
+    saveState();
+
+    const cfg = getEffectiveVisionConfig();
+    if (!cfg) {
+      if (statusEl) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = '❌ 请先填入识图模型 API Key（若选自定义，需同时填接口地址与模型名）。';
+      }
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (statusEl) {
+      statusEl.style.color = 'var(--ink-muted)';
+      statusEl.textContent = `正在测试 ${cfg.label} 连通性...`;
+    }
+
+    try {
+      // 生成一张极小的纯色测试图
+      const canvas = document.createElement('canvas');
+      canvas.width = 32;
+      canvas.height = 32;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#2C6349';
+      ctx.fillRect(0, 0, 32, 32);
+      const tinyImg = canvas.toDataURL('image/jpeg', 0.8);
+
+      const res = await callVisionAI('测试连通性：只回复“识图已连通”5个字即可，不要输出 action 代码块。', tinyImg);
+      if (statusEl) {
+        statusEl.style.color = 'var(--brand)';
+        statusEl.textContent = `✅ ${cfg.label}连接成功！返回：${(res?.text || '').slice(0, 40)}`;
+      }
+      showToast('识图引擎连通成功！');
+    } catch (err) {
+      if (statusEl) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = `❌ 连接失败：${err.message}`;
+      }
+      showToast('识图连接失败，请检查 Key 或网络');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function applyAIActionBlock(rawReply) {
     const actionMatch = rawReply.match(/```action\s*([\s\S]*?)```/i);
     const cleanText = rawReply.replace(/```action\s*[\s\S]*?```/gi, '').trim();
@@ -1405,6 +1679,9 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     if (!feed) return;
     feed.innerHTML = state.messages
       .map((m) => {
+        const imgHtml = m.imageThumb
+          ? `<img class="msg-image" src="${m.imageThumb}" alt="上传的图片" />`
+          : '';
         const tagsHtml = m.tags?.length
           ? `<div class="msg-tag-list">${m.tags
               .map((t) => `<span class="pill-tag ${m.isDanger ? 'red' : t.includes('清空') ? 'orange' : 'green'}">${escapeHtml(t)}</span>`)
@@ -1415,10 +1692,14 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
                <button class="btn btn-primary btn-sm" data-adopt-meal="${m.recipeAction.mealType}" data-adopt-id="${m.recipeAction.recipeId}">✅ 照这个做（记餐+扣库存）</button>
                <button class="btn btn-secondary btn-sm" data-goto-tab="recipes">查看全部备选方案</button>
              </div>`
-          : '';
+          : m.gotoSettings
+            ? `<div class="msg-card-actions">
+                 <button class="btn btn-primary btn-sm" data-goto-tab="settings">📷 去配置免费识图引擎</button>
+               </div>`
+            : '';
         return `
           <div class="msg-row ${m.role}">
-            <div class="msg-bubble">${escapeHtml(m.text)}${tagsHtml}${actionHtml}</div>
+            <div class="msg-bubble">${imgHtml}${escapeHtml(m.text)}${tagsHtml}${actionHtml}</div>
             <div class="msg-meta">${m.role === 'user' ? '我' : '稳糖管家'} · ${m.time}</div>
           </div>`;
       })
@@ -1668,10 +1949,42 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     }
   }
 
+  function syncVisionFieldsVisibility() {
+    const vp = $('settingVisionProvider') ? $('settingVisionProvider').value : (state.settings.visionProvider || 'zhipu');
+    if ($('visionCustomFields')) {
+      $('visionCustomFields').style.display = vp === 'custom' ? 'block' : 'none';
+    }
+    if ($('settingVisionKey')) {
+      $('settingVisionKey').placeholder =
+        vp === 'zhipu'
+          ? '粘贴智谱开放平台 open.bigmodel.cn 的 API Key（glm-4v-flash 免费）'
+          : vp === 'qwen'
+            ? '粘贴阿里云百炼 DashScope 的 sk-... API Key'
+            : vp === 'gemini'
+              ? '留空即可自动复用上方 Gemini API Key，或单独填写'
+              : '粘贴自定义视觉接口的 API Key';
+    }
+  }
+
   function renderSettings() {
     $('settingProvider').value = state.settings.provider;
     $('settingDeepseekKey').value = state.settings.deepseekKey || '';
     $('settingGeminiKey').value = state.settings.geminiKey || '';
+    if ($('settingVisionProvider')) $('settingVisionProvider').value = state.settings.visionProvider || 'zhipu';
+    if ($('settingVisionKey')) $('settingVisionKey').value = state.settings.visionKey || '';
+    if ($('settingVisionBaseUrl')) $('settingVisionBaseUrl').value = state.settings.visionBaseUrl || '';
+    if ($('settingVisionModel')) $('settingVisionModel').value = state.settings.visionModel || '';
+    syncVisionFieldsVisibility();
+    const vCfg = getEffectiveVisionConfig();
+    if ($('visionTestStatus')) {
+      if (vCfg) {
+        $('visionTestStatus').style.color = 'var(--brand)';
+        $('visionTestStatus').textContent = `✅ 已就绪：当前识图引擎为 ${vCfg.label}（发文字仍走主引擎，发截图/照片自动识图）`;
+      } else {
+        $('visionTestStatus').style.color = 'var(--ink-muted)';
+        $('visionTestStatus').textContent = '未配置识图 Key。填好免费智谱 Key 后，点聊天框左侧 📷 即可发手机截图或拍照自动入库/记餐。';
+      }
+    }
     if ($('settingCloudToken')) $('settingCloudToken').value = cloudCfg.token || '';
     if ($('settingAutoSync')) $('settingAutoSync').checked = cloudCfg.autoSync !== false;
     if (cloudCfg.token) {
@@ -1757,22 +2070,44 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     }
   }
 
+  function pruneStoredImageThumbs() {
+    // 最多保留最近 6 条图片消息的缩略图，避免 localStorage 与云同步体积过大
+    let count = 0;
+    for (let i = state.messages.length - 1; i >= 0; i--) {
+      if (state.messages[i].imageThumb) {
+        count++;
+        if (count > 6) {
+          delete state.messages[i].imageThumb;
+        }
+      }
+    }
+  }
+
   async function handleSendMessage(customText) {
     const input = $('chatInput');
-    const text = (customText !== undefined ? customText : input.value).trim();
-    if (!text) return;
+    const rawText = (customText !== undefined ? customText : input.value).trim();
+    const imgObj = customText === undefined ? pendingChatImage : null;
+    if (!rawText && !imgObj) return;
+
+    const displayText = rawText || '📷 [发送了一张图片/截图，请帮我识别并同步记录]';
 
     if (customText === undefined) {
       input.value = '';
       input.style.height = 'auto';
+      if (imgObj) clearPendingChatImage();
     }
 
-    state.messages.push({
+    const userMsg = {
       id: 'u_' + Date.now(),
       role: 'user',
       time: getTimeStr(),
-      text,
-    });
+      text: displayText,
+    };
+    if (imgObj) {
+      userMsg.imageThumb = imgObj.thumbUrl;
+    }
+    state.messages.push(userMsg);
+    pruneStoredImageThumbs();
     renderChat();
     saveState();
 
@@ -1786,11 +2121,43 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
     let finalReply;
 
-    if (hasConfiguredAI) {
+    if (imgObj) {
+      // 图片/截图消息：走识图视觉引擎（不影响纯文字继续使用 DeepSeek）
+      const visionCfg = getEffectiveVisionConfig();
+      if (!visionCfg) {
+        finalReply = {
+          text:
+            '收到你的图片啦！不过你目前使用的是 DeepSeek 纯文字接口（DeepSeek 官方 API 暂不支持直接传图）。\n\n' +
+            '只需 1 分钟在「设置」里配一个**国内直连免费**的智谱 `glm-4v-flash` 识图 Key（或通义千问 VL / Gemini），以后就能：\n' +
+            '• 发文字继续用你现在的 DeepSeek\n' +
+            '• 发手机买菜截图、食物照、营养表、体重秤截图自动识图并入库/记餐！',
+          tags: ['需配置识图引擎'],
+          gotoSettings: true,
+        };
+      } else {
+        sendBtn.textContent = '识图中...';
+        try {
+          const visionRes = await callVisionAI(rawText, imgObj.dataUrl);
+          const parsed = applyAIActionBlock(visionRes?.text || '');
+          finalReply = {
+            text: parsed.cleanText || '已识别图片并同步处理。',
+            tags: [...parsed.tags, visionRes?.label || visionCfg.label],
+            isDanger: parsed.isDanger,
+          };
+        } catch (err) {
+          finalReply = {
+            text: `图片识别失败：${err.message}\n\n请检查「设置 → 识图引擎」里的 API Key 或网络连通性后重试。`,
+            tags: ['识图失败'],
+            isDanger: true,
+            gotoSettings: true,
+          };
+        }
+      }
+    } else if (hasConfiguredAI) {
       // 优先使用真正的 DeepSeek / Gemini 大模型，并通过 action 协议自动读写冰箱库存、记餐、晨重与血糖！
       sendBtn.textContent = '思考中...';
       try {
-        const rawAI = await callExternalAI(text, 'chat');
+        const rawAI = await callExternalAI(rawText, 'chat');
         const parsed = applyAIActionBlock(rawAI || '');
         const providerTag = state.settings.provider === 'deepseek' ? 'DeepSeek AI' : 'Gemini AI';
         finalReply = {
@@ -1800,7 +2167,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
         };
       } catch (err) {
         // 接口出错时无缝回退到本地引擎，不耽误记录
-        const localRes = processLocalCommand(text);
+        const localRes = processLocalCommand(rawText);
         finalReply = {
           text: `${localRes.text}\n\n（注：外部 AI 调用失败：${err.message}，已自动回退至本地智能引擎完成记录）`,
           tags: [...(localRes.tags || []), '已回退本地引擎'],
@@ -1810,7 +2177,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       }
     } else {
       // 未配置 API Key 时使用零配置本地中文智能引擎
-      finalReply = processLocalCommand(text);
+      finalReply = processLocalCommand(rawText);
     }
 
     state.messages.push({
@@ -1821,6 +2188,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       tags: finalReply.tags,
       isDanger: finalReply.isDanger,
       recipeAction: finalReply.recipeAction,
+      gotoSettings: finalReply.gotoSettings,
     });
 
     saveState();
@@ -1839,7 +2207,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
     $('engineBadge').addEventListener('click', () => switchTab('settings'));
 
-    // 发送对话
+    // 发送对话 & 图片上传 / 截图粘贴
     $('sendBtn').addEventListener('click', () => handleSendMessage());
     $('chatInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -1847,6 +2215,30 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
         handleSendMessage();
       }
     });
+    $('chatInput').addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            handleSelectChatImage(file);
+            break;
+          }
+        }
+      }
+    });
+    if ($('chatImageBtn') && $('chatImageInput')) {
+      $('chatImageBtn').addEventListener('click', () => $('chatImageInput').click());
+      $('chatImageInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) handleSelectChatImage(file);
+      });
+    }
+    if ($('clearChatImgBtn')) {
+      $('clearChatImgBtn').addEventListener('click', clearPendingChatImage);
+    }
 
     // 快捷场景 Chip
     document.querySelectorAll('[data-quick-msg]').forEach((chip) => {
@@ -1963,6 +2355,25 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
     if ($('testApiBtn')) {
       $('testApiBtn').addEventListener('click', testAIConnection);
+    }
+
+    // 识图引擎设置
+    if ($('settingVisionProvider')) {
+      $('settingVisionProvider').addEventListener('change', syncVisionFieldsVisibility);
+    }
+    if ($('saveVisionBtn')) {
+      $('saveVisionBtn').addEventListener('click', () => {
+        state.settings.visionProvider = $('settingVisionProvider').value;
+        state.settings.visionKey = $('settingVisionKey').value.trim();
+        state.settings.visionBaseUrl = $('settingVisionBaseUrl').value.trim();
+        state.settings.visionModel = $('settingVisionModel').value.trim();
+        saveState();
+        renderSettings();
+        showToast('识图引擎配置已保存！');
+      });
+    }
+    if ($('testVisionBtn')) {
+      $('testVisionBtn').addEventListener('click', testVisionConnection);
     }
 
     // 手机 + 电脑自动云同步绑定
