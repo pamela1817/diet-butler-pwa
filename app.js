@@ -1391,7 +1391,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
     if (provider === 'gemini' && state.settings.geminiKey) {
       const key = encodeURIComponent(state.settings.geminiKey.trim());
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`;
       const contents = history.map((h) => ({
         role: h.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: h.content }],
@@ -1569,7 +1569,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
     if (cfg.provider === 'gemini') {
       const key = encodeURIComponent(cfg.key);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`;
       const match = imageDataUrl.match(/^data:([^;]+);base64,(.+)$/);
       const mimeType = match ? match[1] : 'image/jpeg';
       const base64Data = match ? match[2] : imageDataUrl;
