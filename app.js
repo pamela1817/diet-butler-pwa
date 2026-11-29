@@ -1545,7 +1545,16 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
   function getEffectiveVisionConfig() {
     const s = state.settings;
-    const vp = s.visionProvider || 'zhipu';
+    const vp = s.visionProvider || 'openrouter';
+    if (vp === 'openrouter' && s.visionKey) {
+      return {
+        provider: 'openrouter',
+        label: 'OpenRouter 免费识图',
+        url: 'https://openrouter.ai/api/v1/chat/completions',
+        models: ['openrouter/free', 'nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free'],
+        key: s.visionKey.trim(),
+      };
+    }
     if (vp === 'zhipu' && s.visionKey) {
       return {
         provider: 'zhipu',
@@ -1637,40 +1646,60 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       return { text: res.text, label: `${cfg.label} (${res.model})` };
     }
 
-    // OpenAI 兼容视觉接口（智谱 GLM-4V / 通义千问 VL / 自定义）
-    const resp = await fetch(cfg.url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cfg.key}`,
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        temperature: 0.3,
-        messages: [
-          { role: 'system', content: sysPrompt },
-          {
-            role: 'user',
-            content: [
-              { type: 'image_url', image_url: { url: imageDataUrl } },
-              { type: 'text', text: promptText },
-            ],
-          },
-        ],
-      }),
-    });
-    if (!resp.ok) {
+    // OpenAI 兼容视觉接口（OpenRouter / 智谱 GLM-4V / 通义千问 VL / 自定义）
+    const cleanKey = String(cfg.key || '').replace(/[\s'"]/g, '');
+    const modelList = Array.isArray(cfg.models) ? cfg.models : [cfg.model];
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${cleanKey}`,
+    };
+    if (cfg.provider === 'openrouter') {
+      headers['HTTP-Referer'] = window.location.origin || 'https://pamela1817.github.io';
+      headers['X-Title'] = 'Diet Butler PWA';
+    }
+
+    let lastErr = '';
+    for (const modelName of modelList) {
+      const resp = await fetch(cfg.url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: modelName,
+          temperature: 0.3,
+          messages: [
+            { role: 'system', content: sysPrompt },
+            {
+              role: 'user',
+              content: [
+                { type: 'image_url', image_url: { url: imageDataUrl } },
+                { type: 'text', text: promptText },
+              ],
+            },
+          ],
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const replyText = data.choices?.[0]?.message?.content;
+        const usedModel = data.model || modelName;
+        return {
+          text: typeof replyText === 'string' ? replyText : JSON.stringify(replyText || '未返回内容'),
+          label: cfg.provider === 'openrouter' ? `OpenRouter 识图 (${usedModel})` : cfg.label,
+        };
+      }
       let detail = `状态码 ${resp.status}`;
       try {
         const errJson = await resp.json();
         if (errJson?.error?.message) detail = errJson.error.message;
         else if (errJson?.message) detail = errJson.message;
       } catch {}
-      throw new Error(`${cfg.label}错误：${detail}`);
+      lastErr = `[${modelName}] ${detail}`;
+      // 若密钥无效直接报错，若是限流/模型暂不可用则尝试下一个免费视觉模型
+      if (resp.status === 401 || resp.status === 403) {
+        throw new Error(`${cfg.label}错误：${lastErr}`);
+      }
     }
-    const data = await resp.json();
-    const replyText = data.choices?.[0]?.message?.content;
-    return { text: typeof replyText === 'string' ? replyText : JSON.stringify(replyText || '未返回内容'), label: cfg.label };
+    throw new Error(`${cfg.label}错误：${lastErr}`);
   }
 
   async function testVisionConnection() {
@@ -2346,19 +2375,21 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
   }
 
   function syncVisionFieldsVisibility() {
-    const vp = $('settingVisionProvider') ? $('settingVisionProvider').value : (state.settings.visionProvider || 'zhipu');
+    const vp = $('settingVisionProvider') ? $('settingVisionProvider').value : (state.settings.visionProvider || 'openrouter');
     if ($('visionCustomFields')) {
       $('visionCustomFields').style.display = vp === 'custom' ? 'block' : 'none';
     }
     if ($('settingVisionKey')) {
       $('settingVisionKey').placeholder =
-        vp === 'zhipu'
-          ? '粘贴智谱开放平台 open.bigmodel.cn 的 API Key（glm-4v-flash 免费）'
-          : vp === 'qwen'
-            ? '粘贴阿里云百炼 DashScope 的 sk-... API Key'
-            : vp === 'gemini'
-              ? '留空即可自动复用上方 Gemini API Key，或单独填写'
-              : '粘贴自定义视觉接口的 API Key';
+        vp === 'openrouter'
+          ? '粘贴 openrouter.ai 获取的 sk-or-v1-... 密钥（免费免绑卡）'
+          : vp === 'zhipu'
+            ? '粘贴智谱开放平台 open.bigmodel.cn 的 API Key'
+            : vp === 'qwen'
+              ? '粘贴阿里云百炼 DashScope 的 sk-... API Key'
+              : vp === 'gemini'
+                ? '粘贴 Google AI Studio 的 AQ. 密钥（需勾选 Generative Language API）'
+                : '粘贴自定义视觉接口的 API Key';
     }
   }
 
@@ -2366,7 +2397,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     $('settingProvider').value = state.settings.provider;
     $('settingDeepseekKey').value = state.settings.deepseekKey || '';
     $('settingGeminiKey').value = state.settings.geminiKey || '';
-    if ($('settingVisionProvider')) $('settingVisionProvider').value = state.settings.visionProvider || 'zhipu';
+    if ($('settingVisionProvider')) $('settingVisionProvider').value = state.settings.visionProvider || 'openrouter';
     if ($('settingVisionKey')) $('settingVisionKey').value = state.settings.visionKey || '';
     if ($('settingVisionBaseUrl')) $('settingVisionBaseUrl').value = state.settings.visionBaseUrl || '';
     if ($('settingVisionModel')) $('settingVisionModel').value = state.settings.visionModel || '';
