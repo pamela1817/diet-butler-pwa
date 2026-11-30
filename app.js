@@ -56,7 +56,21 @@
     { name: '冰糖橘', aliases: ['橘子', '砂糖橘'], cat: 'fruit', unit: '个', gramsPerUnit: 65, kcal: 47, p: 0.8, c: 11.5, f: 0.2, note: '随餐或配蛋白食用，避免空腹多吃' },
     { name: '食用油', aliases: ['油', '花生油', '橄榄油', '玉米油'], cat: 'condiment', unit: 'g', gramsPerUnit: 1, kcal: 899, p: 0, c: 0, f: 99.9, note: '每餐炒菜控在 8g 左右，全天 20-24g' },
     { name: '生抽', aliases: ['酱油'], cat: 'condiment', unit: 'g', gramsPerUnit: 1, kcal: 55, p: 6.5, c: 7.0, f: 0, note: '常规 8-10g 调味即可' },
-    { name: '坚果夹心面包', aliases: ['坚果面包', '开心果面包', '面包', '贝果'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 365, p: 8.5, c: 46.0, f: 16.0, note: '高热高脂甜碳，建议正餐菜肉后尝 2-3 口（约30g）解馋' },
+    { name: '坚果夹心面包', aliases: ['坚果面包', '开心果面包', '面包', '贝果', '吐司', '全麦面包'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 320, p: 9.0, c: 48.0, f: 10.0, note: '建议正餐菜肉后适量食用' },
+    { name: '鸡胸肉', aliases: ['鸡胸', '鸡柳', '鸡肉'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 118, p: 23.0, c: 1.0, f: 2.0, note: '高蛋白低脂' },
+    { name: '鱼肉', aliases: ['三文鱼', '鳕鱼', '鲈鱼', '巴沙鱼', '鱼'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 135, p: 20.0, c: 0, f: 5.5, note: '优质蛋白与不饱和脂肪' },
+    { name: '豆腐', aliases: ['北豆腐', '南豆腐', '内酯豆腐', '豆干', '腐竹'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 98, p: 9.5, c: 3.5, f: 4.8, note: '温和护胃植物蛋白' },
+    { name: '无糖豆浆', aliases: ['豆浆', '豆奶'], cat: 'dairy', unit: 'ml', gramsPerUnit: 1, kcal: 35, p: 3.2, c: 1.8, f: 1.6, note: '稳糖加餐好选择' },
+    { name: '西兰花', aliases: ['花菜', '菜花'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 34, p: 2.8, c: 6.6, f: 0.4, note: '干爽耐复热便当蔬菜' },
+    { name: '番茄', aliases: ['西红柿', '圣女果', '小番茄'], cat: 'veg', unit: '个', gramsPerUnit: 160, kcal: 19, p: 0.9, c: 3.9, f: 0.2, note: '低热清爽' },
+    { name: '黄瓜', aliases: ['青瓜'], cat: 'veg', unit: '根', gramsPerUnit: 180, kcal: 16, p: 0.8, c: 3.0, f: 0.2, note: '脆爽加餐蔬菜' },
+    { name: '绿叶菜', aliases: ['生菜', '菠菜', '油麦菜', '小白菜', '上海青', '青菜', '空心菜'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 20, p: 1.6, c: 3.2, f: 0.3, note: '高膳食纤维稳餐后血糖' },
+    { name: '菌菇', aliases: ['香菇', '金针菇', '口蘑', '杏鲍菇', '木耳', '蘑菇'], cat: 'veg', unit: 'g', gramsPerUnit: 1, kcal: 28, p: 2.5, c: 5.0, f: 0.3, note: '鲜美高纤' },
+    { name: '玉米', aliases: ['甜玉米', '糯玉米'], cat: 'carb', unit: '根', gramsPerUnit: 160, kcal: 112, p: 4.0, c: 22.8, f: 1.2, note: '优质粗粮主食' },
+    { name: '燕麦片', aliases: ['燕麦', '麦片'], cat: 'carb', unit: 'g', gramsPerUnit: 1, kcal: 368, p: 13.0, c: 64.0, f: 6.5, note: '干重计，单餐 35-45g' },
+    { name: '饺子', aliases: ['水饺', '蒸饺', '馄饨', '包子'], cat: 'carb', unit: '个', gramsPerUnit: 25, kcal: 210, p: 8.5, c: 26.0, f: 8.0, note: '注意搭配额外蔬菜稳血糖' },
+    { name: '苹果', aliases: ['梨', '桃子', '橙子', '猕猴桃', '蓝莓', '草莓', '香蕉'], cat: 'fruit', unit: '个', gramsPerUnit: 160, kcal: 53, p: 0.4, c: 13.5, f: 0.2, note: '建议两餐之间或餐后适量吃' },
+    { name: '原味坚果', aliases: ['坚果', '核桃', '巴旦木', '腰果', '开心果'], cat: 'protein', unit: 'g', gramsPerUnit: 1, kcal: 600, p: 18.0, c: 18.0, f: 52.0, note: '每次一小把约 10-15g 即可' },
   ];
 
   // 初始预置数据（已根据最新口述更新：清空牛肉、加入包菜、保留鸡腿与现有蔬菜）
@@ -1315,12 +1329,12 @@
 
     return `${baseProfile}
 
-【重要：自动同步数据库协议】
-当用户在这条消息中提到：
+【重要：自动同步数据库协议（100% 必执行）】
+只要用户在这条消息中提到以下任意一项（哪怕食材不在冰箱里，比如外食/外卖/零食，也必须记录！）：
 1) 买了/新增/扔了/用完某些食材；
-2) 吃了/喝了某顿饭或零食；
+2) 吃了/喝了某顿饭、饮品或加餐（若一句话里提到了多餐，如早餐+午餐，请用 meal_logs 数组全部记录）；
 3) 称了体重或测了血糖；
-请你先用温暖、专业、简洁的中文回复用户（含营养估算、稳糖建议或食谱），然后在回复的最末尾附加一个 \`\`\`action 代码块（严格合法 JSON，不要注释），让我自动更新她的本地冰箱库存和健康台账！如果只是普通聊天或问建议没有数据变动，就不要输出 action 代码块。
+请你先用温暖、专业、简洁的中文回复用户（含营养估算、稳糖建议或食谱），然后在回复的**最末尾**必须附加一个 \`\`\`action 代码块（严格合法 JSON，所有数值用纯数字不要带单位，不要写注释），让我自动同步到她的「饮食与体征」和「冰箱库存」！只有纯闲聊或单纯问建议且未发生实际进食/买菜/体征记录时，才不输出 action 块。
 
 action 代码块格式如下（仅包含本次发生变动的字段）：
 \`\`\`action
@@ -1338,11 +1352,12 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     "c": 45.4,
     "f": 13.8
   },
+  "meal_logs": [],
   "weight_log": {"kg": 82.8, "standard": true, "note": "空腹排便后"},
   "glucose_log": {"value": 4.9, "type": "餐前指尖", "symptom": "无不适"}
 }
 \`\`\`
-注意：入库 delta 为正数，吃掉/消耗 delta 为负数；如果同时记了餐且消耗了家里食材，请同时给出 meal_log 和对应的负数 inventory_changes。`;
+注意：入库 delta 为正数，吃掉家里库存 delta 为负数；只要用户表示“吃了/喝了”，哪怕是外食或没写克重，也请合理估算热量与三大营养素并务必输出 meal_log（多餐可用 meal_logs 数组）！`;
   }
 
   function buildRecentHistoryForAI() {
@@ -1359,12 +1374,19 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     const provider = state.settings.provider;
     const sysPrompt = buildSystemPrompt(mode);
     const history = mode === 'chat' ? buildRecentHistoryForAI() : [];
+    const outgoingUserText =
+      mode === 'chat'
+        ? `${userText}\n\n（系统静默提醒：若上述内容涉及已吃/已喝饮食、买菜/消耗库存、体重或血糖，请务必在回复末尾附上 \`\`\`action JSON 代码块同步至台账；纯数字勿带单位。）`
+        : userText;
 
     if (provider === 'deepseek' && state.settings.deepseekKey) {
-      const messages = [{ role: 'system', content: sysPrompt }, ...history];
-      if (!history.length || history[history.length - 1].content !== userText) {
-        messages.push({ role: 'user', content: userText });
+      const messages = [...history];
+      if (messages.length && messages[messages.length - 1].role === 'user' && messages[messages.length - 1].content === userText) {
+        messages[messages.length - 1] = { role: 'user', content: outgoingUserText };
+      } else {
+        messages.push({ role: 'user', content: outgoingUserText });
       }
+      messages.unshift({ role: 'system', content: sysPrompt });
       const resp = await fetch('https://api.deepseek.com/chat/completions', {
         method: 'POST',
         headers: {
@@ -1373,7 +1395,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
         },
         body: JSON.stringify({
           model: 'deepseek-chat',
-          temperature: mode === 'recipe' ? 0.6 : 0.35,
+          temperature: mode === 'recipe' ? 0.6 : 0.25,
           messages,
         }),
       });
@@ -1395,15 +1417,17 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
         role: h.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: h.content }],
       }));
-      if (!contents.length || contents[contents.length - 1].parts[0].text !== userText) {
-        contents.push({ role: 'user', parts: [{ text: userText }] });
+      if (contents.length && contents[contents.length - 1].role === 'user' && contents[contents.length - 1].parts[0].text === userText) {
+        contents[contents.length - 1] = { role: 'user', parts: [{ text: outgoingUserText }] };
+      } else {
+        contents.push({ role: 'user', parts: [{ text: outgoingUserText }] });
       }
       const res = await callGeminiGenerateContent(
         key,
         {
           systemInstruction: { parts: [{ text: sysPrompt }] },
           contents,
-          generationConfig: { temperature: mode === 'recipe' ? 0.6 : 0.35 },
+          generationConfig: { temperature: mode === 'recipe' ? 0.6 : 0.25 },
         },
         'Gemini 接口错误'
       );
@@ -1754,27 +1778,71 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     }
   }
 
-  function applyAIActionBlock(rawReply) {
-    const actionMatch = rawReply.match(/```action\s*([\s\S]*?)```/i);
-    const cleanText = rawReply.replace(/```action\s*[\s\S]*?```/gi, '').trim();
+  function toSafeNum(val) {
+    if (typeof val === 'number' && !isNaN(val)) return val;
+    if (typeof val === 'string') {
+      const m = val.replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+      return m ? parseFloat(m[0]) : NaN;
+    }
+    return NaN;
+  }
+
+  function extractMacrosFromAIReply(replyText) {
+    if (!replyText) return null;
+    const kcalMatch = replyText.match(/(?:合计|总计|本餐|共|约|估算|热量[^\d\n]{0,6})\s*(\d{2,4})\s*(?:kcal|大卡|千卡)/i) ||
+      replyText.match(/(\d{2,4})\s*(?:kcal|大卡|千卡)/i);
+    if (!kcalMatch) return null;
+    const kcal = parseInt(kcalMatch[1], 10);
+    if (isNaN(kcal) || kcal < 15 || kcal > 3500) return null;
+
+    const pMatch = replyText.match(/蛋白(?:质)?\s*[约:：]?\s*(\d+(?:\.\d+)?)\s*g/i);
+    const cMatch = replyText.match(/碳水(?:化合物)?\s*[约:：]?\s*(\d+(?:\.\d+)?)\s*g/i);
+    const fMatch = replyText.match(/脂肪\s*[约:：]?\s*(\d+(?:\.\d+)?)\s*g/i);
+
+    const p = pMatch ? parseFloat(pMatch[1]) : +(kcal * 0.22 / 4).toFixed(1);
+    const c = cMatch ? parseFloat(cMatch[1]) : +(kcal * 0.45 / 4).toFixed(1);
+    const f = fMatch ? parseFloat(fMatch[1]) : +(kcal * 0.30 / 9).toFixed(1);
+    return { kcal, p, c, f };
+  }
+
+  function applyAIActionBlock(rawReply, userText = '') {
+    let cleanText = String(rawReply || '');
     const tags = [];
     let isDanger = false;
+    const applied = { hasMeal: false, hasInventory: false, hasWeight: false, hasGlucose: false };
 
-    if (!actionMatch) {
-      return { cleanText, tags, isDanger };
+    // 兼容 ```action ... ``` 以及 AI 偶尔写成的 ```json ... ``` 代码块
+    const payloads = [];
+    const blockRegex = /```(?:action|json)?\s*([\s\S]*?)```/gi;
+    let match;
+    while ((match = blockRegex.exec(rawReply)) !== null) {
+      const candidate = match[1].trim();
+      if (!candidate.startsWith('{')) continue;
+      if (!/(inventory_changes|clear_items|meal_log|meal_logs|meals|weight_log|glucose_log)/.test(candidate)) continue;
+      try {
+        const sanitized = candidate
+          .replace(/\/\/[^\n]*/g, '')
+          .replace(/,\s*([}\]])/g, '$1');
+        const parsedObj = JSON.parse(sanitized);
+        payloads.push(parsedObj);
+        cleanText = cleanText.replace(match[0], '');
+      } catch (e) {
+        console.warn('解析 AI JSON 块失败:', e);
+      }
     }
+    cleanText = cleanText.trim();
 
-    try {
-      const payload = JSON.parse(actionMatch[1].trim());
-
+    for (const payload of payloads) {
       if (Array.isArray(payload.clear_items)) {
         for (const name of payload.clear_items) {
+          if (!name) continue;
           const meta = findFoodMeta(name);
           const canonical = meta ? meta.name : name;
           const inv = state.inventory.find((i) => i.name === canonical);
           if (inv) {
             inv.qty = 0;
             inv.freshness = 'out';
+            applied.hasInventory = true;
             tags.push(`已清空 ${canonical}`);
           }
         }
@@ -1782,59 +1850,184 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
 
       if (Array.isArray(payload.inventory_changes)) {
         for (const ch of payload.inventory_changes) {
-          if (!ch?.name || typeof ch.delta !== 'number' || ch.delta === 0) continue;
-          const res = adjustInventory(ch.name, ch.delta, ch.unit, ch.cat, ch.note);
+          const delta = toSafeNum(ch?.delta);
+          if (!ch?.name || isNaN(delta) || delta === 0) continue;
+          const res = adjustInventory(ch.name, delta, ch.unit, ch.cat, ch.note);
           if (res) {
+            applied.hasInventory = true;
             const sign = res.delta > 0 ? '+' : '';
             tags.push(`${res.name} ${sign}${res.delta}${res.unit}`);
           }
         }
       }
 
-      if (payload.meal_log && payload.meal_log.summary) {
-        const ml = payload.meal_log;
+      const mealList = [];
+      if (Array.isArray(payload.meal_logs)) mealList.push(...payload.meal_logs);
+      if (Array.isArray(payload.meals)) mealList.push(...payload.meals);
+      if (Array.isArray(payload.meal_log)) mealList.push(...payload.meal_log);
+      else if (payload.meal_log && typeof payload.meal_log === 'object') mealList.push(payload.meal_log);
+
+      for (const ml of mealList) {
+        if (!ml || (!ml.summary && !ml.name && !ml.items)) continue;
+        const summary = String(ml.summary || ml.name || ml.items).trim();
+        if (!summary) continue;
+        const kcalVal = Math.round(toSafeNum(ml.kcal) || 0);
+        const pVal = +(toSafeNum(ml.p) || 0).toFixed(1);
+        const cVal = +(toSafeNum(ml.c) || 0).toFixed(1);
+        const fVal = +(toSafeNum(ml.f) || 0).toFixed(1);
+        const mealType = ml.mealType || inferMealTypeByClock(userText || summary);
+        const targetDate = ml.date && /^\d{4}-\d{2}-\d{2}$/.test(ml.date) ? ml.date : getTodayStr();
         state.meals.unshift({
-          id: 'meal_' + Date.now(),
-          date: getTodayStr(),
+          id: 'meal_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          date: targetDate,
           time: getTimeStr(),
-          mealType: ml.mealType || inferMealTypeByClock(ml.summary),
-          summary: ml.summary,
-          kcal: Math.round(Number(ml.kcal) || 0),
-          p: +(Number(ml.p) || 0).toFixed(1),
-          c: +(Number(ml.c) || 0).toFixed(1),
-          f: +(Number(ml.f) || 0).toFixed(1),
+          mealType,
+          summary,
+          kcal: kcalVal,
+          p: pVal,
+          c: cVal,
+          f: fVal,
         });
-        tags.push(`已记${ml.mealType || '饮食'} ${Math.round(Number(ml.kcal) || 0)} kcal`);
+        applied.hasMeal = true;
+        tags.push(`✅ 已记${mealType} ${kcalVal} kcal`);
       }
 
-      if (payload.weight_log && typeof payload.weight_log.kg === 'number') {
-        const wl = payload.weight_log;
+      const weightList = Array.isArray(payload.weight_log)
+        ? payload.weight_log
+        : payload.weight_log
+          ? [payload.weight_log]
+          : [];
+      for (const wl of weightList) {
+        const kgVal = toSafeNum(wl?.kg ?? wl?.weight);
+        if (isNaN(kgVal) || kgVal < 30 || kgVal > 220) continue;
+        const std = wl.standard !== false;
         state.weights.push({
-          id: 'w_' + Date.now(),
-          date: getTodayStr(),
-          kg: wl.kg,
-          standard: wl.standard !== false,
-          note: wl.note || (wl.standard !== false ? '标准晨重' : '非标准称重'),
+          id: 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          date: (wl.date && /^\d{4}-\d{2}-\d{2}$/.test(wl.date)) ? wl.date : getTodayStr(),
+          kg: +kgVal.toFixed(1),
+          standard: std,
+          note: wl.note || (std ? '标准晨重' : '非标准称重'),
         });
-        tags.push(`体重 ${wl.kg}kg`);
+        if (std) USER_PROFILE.currentWeight = +kgVal.toFixed(1);
+        applied.hasWeight = true;
+        tags.push(`✅ 体重 ${kgVal.toFixed(1)}kg`);
       }
 
-      if (payload.glucose_log && typeof payload.glucose_log.value === 'number') {
-        const gl = payload.glucose_log;
+      const glucoseList = Array.isArray(payload.glucose_log)
+        ? payload.glucose_log
+        : payload.glucose_log
+          ? [payload.glucose_log]
+          : [];
+      for (const gl of glucoseList) {
+        const gVal = toSafeNum(gl?.value ?? gl?.mmol);
+        if (isNaN(gVal) || gVal < 1.2 || gVal > 35) continue;
         state.glucoses.unshift({
-          id: 'g_' + Date.now(),
+          id: 'g_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
           time: `${getTodayStr()} ${getTimeStr()}`,
           type: gl.type || '指尖血糖',
-          value: gl.value,
+          value: +gVal.toFixed(2),
           symptom: gl.symptom || '无明显不适',
         });
-        tags.push(`血糖 ${gl.value} mmol/L`);
-        if (gl.value < 3.9) isDanger = true;
+        applied.hasGlucose = true;
+        tags.push(`✅ 血糖 ${gVal} mmol/L`);
+        if (gVal < 3.9) isDanger = true;
+      }
+    }
+
+    // ==================== 双重兜底：若用户明确说了吃什么/体重/血糖但 AI 漏写了字段，自动补齐同步 ====================
+    const uText = String(userText || '').trim();
+    if (uText) {
+      const isAskingQuestion = /(吃什么|怎么吃|能吃吗|可以吃吗|食谱|菜谱|推荐|配餐|帮我配|怎么做|明日便当|明天便当)/.test(uText) && !/(吃了|刚吃|喝了|炫了|啃了)/.test(uText);
+      const isReportingEat = !isAskingQuestion && /(吃了|刚吃|喝了|啃了|炫了|尝了|今早吃|早上吃|中午吃|晚上吃|早餐吃|午餐吃|晚餐吃|加餐吃|早餐[:：]|午餐[:：]|晚餐[:：]|加餐[:：])/.test(uText);
+
+      if (isReportingEat && !applied.hasMeal) {
+        const mentions = extractFoodMentions(uText);
+        const aiMacros = extractMacrosFromAIReply(cleanText);
+        let sumKcal = 0, sumP = 0, sumC = 0, sumF = 0;
+
+        if (mentions.length > 0) {
+          for (const m of mentions) {
+            const nut = calcNutrition(m.meta, m.amount, m.unit);
+            sumKcal += nut.kcal;
+            sumP += nut.p;
+            sumC += nut.c;
+            sumF += nut.f;
+            if (!applied.hasInventory) {
+              const invItem = state.inventory.find((i) => i.name === m.meta.name && i.qty > 0);
+              if (invItem) {
+                const res = adjustInventory(m.meta.name, -m.amount, m.unit);
+                if (res) tags.push(`${res.name} -${ Math.abs(res.delta) }${res.unit}`);
+              }
+            }
+          }
+        }
+
+        const finalMacros = aiMacros || (sumKcal > 0 ? { kcal: Math.round(sumKcal), p: +sumP.toFixed(1), c: +sumC.toFixed(1), f: +sumF.toFixed(1) } : null);
+        if (finalMacros) {
+          const mealType = inferMealTypeByClock(uText);
+          const summary = mentions.length > 0
+            ? mentions.map((m) => `${m.meta.name}${m.amount}${m.unit}`).join(' + ')
+            : uText.replace(/^(我|刚刚?|今天)?(早上|今早|中午|晚上|下午|早餐|午餐|晚餐|加餐)?(吃了|喝了)?[:：]?/, '').trim().slice(0, 42) || uText.slice(0, 42);
+
+          state.meals.unshift({
+            id: 'meal_' + Date.now(),
+            date: getTodayStr(),
+            time: getTimeStr(),
+            mealType,
+            summary,
+            kcal: finalMacros.kcal,
+            p: finalMacros.p,
+            c: finalMacros.c,
+            f: finalMacros.f,
+          });
+          applied.hasMeal = true;
+          tags.push(`✅ 已同步${mealType} ${finalMacros.kcal} kcal`);
+        }
       }
 
+      if (!applied.hasWeight) {
+        const wMatch = uText.match(/(?:晨重|体重|称了?|空腹重)\s*[:：是为]?\s*(\d{2,3}(?:\.\d)?)\s*(?:kg|公斤)?/i);
+        if (wMatch && !/(血糖|mmol|买了)/.test(uText)) {
+          const kg = parseFloat(wMatch[1]);
+          if (kg >= 35 && kg <= 200) {
+            const std = !/(未排便|没排便|进食后|喝水后|晚上|非标准)/.test(uText);
+            state.weights.push({
+              id: 'w_' + Date.now(),
+              date: getTodayStr(),
+              kg,
+              standard: std,
+              note: std ? '标准晨重（对话同步）' : '非标准称重（对话同步）',
+            });
+            if (std) USER_PROFILE.currentWeight = kg;
+            applied.hasWeight = true;
+            tags.push(`✅ 体重 ${kg}kg`);
+          }
+        }
+      }
+
+      if (!applied.hasGlucose) {
+        const gMatch = uText.match(/(?:血糖|指尖|空腹血糖|餐前血糖|餐后血糖)\s*[:：是为]?\s*(\d{1,2}\.\d{1,2})/i);
+        if (gMatch) {
+          const gVal = parseFloat(gMatch[1]);
+          if (gVal >= 1.5 && gVal <= 30) {
+            const gType = /空腹/.test(uText) ? '空腹指尖' : /餐前/.test(uText) ? '餐前指尖' : /餐后/.test(uText) ? '餐后2h指尖' : '指尖血糖';
+            state.glucoses.unshift({
+              id: 'g_' + Date.now(),
+              time: `${getTodayStr()} ${getTimeStr()}`,
+              type: gType,
+              value: gVal,
+              symptom: /(头晕|手抖|冷汗)/.test(uText) ? '伴有不适症状' : '无明显不适',
+            });
+            applied.hasGlucose = true;
+            tags.push(`✅ 血糖 ${gVal} mmol/L`);
+            if (gVal < 3.9) isDanger = true;
+          }
+        }
+      }
+    }
+
+    if (applied.hasMeal || applied.hasInventory || applied.hasWeight || applied.hasGlucose) {
       saveState();
-    } catch (e) {
-      console.warn('解析 AI action 块失败:', e);
     }
 
     return { cleanText, tags, isDanger };
@@ -1990,10 +2183,37 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     }
   }
 
+  let showOlderChat = false;
+  const RECENT_CHAT_VISIBLE = 6;
+
   function renderChat() {
     const feed = $('chatFeed');
     if (!feed) return;
-    feed.innerHTML = state.messages
+
+    const totalCount = state.messages.length;
+    const hiddenCount = Math.max(0, totalCount - RECENT_CHAT_VISIBLE);
+    const visibleMessages = !showOlderChat && hiddenCount > 0 ? state.messages.slice(-RECENT_CHAT_VISIBLE) : state.messages;
+
+    const foldBarHtml =
+      hiddenCount > 0
+        ? !showOlderChat
+          ? `<div class="chat-fold-bar">
+               <span>📂 已自动折叠更早的 <strong>${hiddenCount}</strong> 条对话（避免往下翻找）</span>
+               <div class="chat-fold-actions">
+                 <button type="button" class="inv-mini-btn" id="toggleOlderChatBtn">展开历史对话</button>
+                 <button type="button" class="inv-mini-btn danger" id="clearOlderChatBtn" title="仅清理旧聊天文字，不影响饮食、库存与体重记录">清理旧记录</button>
+               </div>
+             </div>`
+          : `<div class="chat-fold-bar">
+               <span>🔼 当前已展开全部 <strong>${totalCount}</strong> 条对话</span>
+               <div class="chat-fold-actions">
+                 <button type="button" class="inv-mini-btn" id="toggleOlderChatBtn">收起早期对话</button>
+                 <button type="button" class="inv-mini-btn danger" id="clearOlderChatBtn" title="仅清理旧聊天文字，不影响饮食、库存与体重记录">清理旧记录</button>
+               </div>
+             </div>`
+        : '';
+
+    const messagesHtml = visibleMessages
       .map((m) => {
         const imgHtml = m.imageThumb
           ? `<img class="msg-image" src="${m.imageThumb}" alt="上传的图片" />`
@@ -2020,6 +2240,24 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
           </div>`;
       })
       .join('');
+
+    feed.innerHTML = foldBarHtml + messagesHtml;
+
+    if ($('toggleOlderChatBtn')) {
+      $('toggleOlderChatBtn').addEventListener('click', () => {
+        showOlderChat = !showOlderChat;
+        renderChat();
+      });
+    }
+    if ($('clearOlderChatBtn')) {
+      $('clearOlderChatBtn').addEventListener('click', () => {
+        state.messages = state.messages.slice(-4);
+        showOlderChat = false;
+        saveState();
+        renderChat();
+        showToast('已清理旧聊天记录（饮食、库存与体征数据完好保留）');
+      });
+    }
 
     // 绑定聊天内快捷按钮
     feed.querySelectorAll('[data-goto-tab]').forEach((btn) => {
@@ -2321,6 +2559,95 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
     showToast(isTomorrow ? '已预记为明日午餐并扣减冰箱库存（不占今日热量）！' : '已记入今日饮食并自动扣减库存！');
   }
 
+  let weightChartMode = 'recent'; // 'recent' | 'all'
+
+  function buildSvgLineChart(points, opts = {}) {
+    if (!points || points.length === 0) {
+      return `<div class="log-sub" style="padding:18px 0;text-align:center">暂无足够记录，记录后自动生成趋势曲线</div>`;
+    }
+    const W = 560;
+    const H = 178;
+    const padL = 42;
+    const padR = 18;
+    const padT = 24;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const vals = points.map((p) => Number(p.val));
+    if (typeof opts.refLine === 'number') vals.push(opts.refLine);
+    let minV = Math.min(...vals);
+    let maxV = Math.max(...vals);
+    const span = Math.max(0.8, maxV - minV);
+    minV = +(minV - span * 0.18).toFixed(2);
+    maxV = +(maxV + span * 0.18).toFixed(2);
+
+    const getX = (i) => (points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW);
+    const getY = (v) => padT + (1 - (v - minV) / (maxV - minV || 1)) * plotH;
+
+    const coords = points.map((p, i) => ({ x: +getX(i).toFixed(1), y: +getY(p.val).toFixed(1), label: p.label, val: p.val }));
+    const polyPoints = coords.map((c) => `${c.x},${c.y}`).join(' ');
+    const areaPath =
+      coords.length > 1
+        ? `M ${coords[0].x},${padT + plotH} L ${coords.map((c) => `${c.x},${c.y}`).join(' L ')} L ${coords[coords.length - 1].x},${padT + plotH} Z`
+        : '';
+
+    const lineColor = opts.lineColor || '#2c6349';
+    const fillId = opts.fillId || 'trendFill';
+    const stepShow = coords.length > 8 ? Math.ceil(coords.length / 6) : 1;
+
+    let refLineHtml = '';
+    if (typeof opts.refLine === 'number') {
+      const ry = +getY(opts.refLine).toFixed(1);
+      refLineHtml = `
+        <line x1="${padL}" y1="${ry}" x2="${W - padR}" y2="${ry}" stroke="${opts.refColor || lineColor}" stroke-width="1.3" stroke-dasharray="5,4" opacity="0.7" />
+        <text x="${W - padR}" y="${Math.max(12, ry - 4)}" text-anchor="end" font-size="10.5" fill="${opts.refColor || lineColor}" font-weight="600">${escapeHtml(opts.refLabel || '')}</text>
+      `;
+    }
+
+    const midV = +((minV + maxV) / 2).toFixed(1);
+    const gridHtml = [maxV, midV, minV]
+      .map((gv) => {
+        const gy = +getY(gv).toFixed(1);
+        return `
+          <line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="#e4ddd0" stroke-width="1" />
+          <text x="${padL - 6}" y="${gy + 3.5}" text-anchor="end" font-size="10" fill="#7d8b83">${gv.toFixed(1)}</text>
+        `;
+      })
+      .join('');
+
+    const dotsHtml = coords
+      .map((c, idx) => {
+        const showLabel = idx === 0 || idx === coords.length - 1 || idx % stepShow === 0;
+        return `
+          <circle cx="${c.x}" cy="${c.y}" r="${idx === coords.length - 1 ? 4.5 : 3.4}" fill="#fffdf9" stroke="${lineColor}" stroke-width="2.2" />
+          ${
+            showLabel
+              ? `<text x="${c.x}" y="${c.y - 8}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1f2a24">${c.val}</text>
+                 <text x="${c.x}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#7d8b83">${escapeHtml(c.label)}</text>`
+              : ''
+          }
+        `;
+      })
+      .join('');
+
+    return `
+      <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="趋势折线图">
+        <defs>
+          <linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="${lineColor}" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
+        ${gridHtml}
+        ${refLineHtml}
+        ${areaPath ? `<path d="${areaPath}" fill="url(#${fillId})" />` : ''}
+        ${coords.length > 1 ? `<polyline fill="none" stroke="${lineColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${polyPoints}" />` : ''}
+        ${dotsHtml}
+      </svg>
+    `;
+  }
+
   function renderLogs() {
     // 今日饮食列表
     const mealList = $('todayMealList');
@@ -2391,10 +2718,120 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       }
     }
 
-    // 体重列表
+    // ==================== 体重核心对比指标 + SVG 趋势图 ====================
+    const wStatsEl = $('weightSummaryStats');
+    const wChartEl = $('weightTrendChart');
     const wList = $('weightLogList');
+
+    // 按日期去重并升序排列标准晨重（同一天多次取最新一条用于趋势）
+    const byDateMap = new Map();
+    for (const w of state.weights) {
+      if (!w || isNaN(Number(w.kg))) continue;
+      if (w.standard === false && state.weights.some((x) => x.standard !== false)) continue;
+      byDateMap.set(w.date || getTodayStr(), { ...w, kg: +Number(w.kg).toFixed(1) });
+    }
+    const dailyWeights = Array.from(byDateMap.values()).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const todayStr = getTodayStr();
+    const yesterdayStr = shiftDateStr(todayStr, -1);
+
+    if (wStatsEl) {
+      const latest = dailyWeights[dailyWeights.length - 1];
+      const prev = dailyWeights.length >= 2 ? dailyWeights[dailyWeights.length - 2] : null;
+      const yesterdayEntry = byDateMap.get(yesterdayStr) || prev;
+
+      const last7 = dailyWeights.filter((w) => {
+        const d = diffDaysFromStr(w.date, todayStr);
+        return d >= 0 && d <= 6;
+      });
+      const last30 = dailyWeights.filter((w) => {
+        const d = diffDaysFromStr(w.date, todayStr);
+        return d >= 0 && d <= 29;
+      });
+      const prevMonthPool = dailyWeights.filter((w) => {
+        const d = diffDaysFromStr(w.date, todayStr);
+        return d >= 25 && d <= 65;
+      });
+
+      const avg = (arr) => (arr.length ? +(arr.reduce((s, x) => s + x.kg, 0) / arr.length).toFixed(1) : null);
+      const avg7 = avg(last7);
+      const avg30 = avg(last30);
+      const prevMonthRef = prevMonthPool.length ? avg(prevMonthPool) : (dailyWeights[0]?.kg ?? USER_PROFILE.startWeight);
+
+      const curKg = latest ? latest.kg : USER_PROFILE.currentWeight;
+      const toGoal = +(curKg - USER_PROFILE.stageTargetWeight).toFixed(1);
+
+      let prevDeltaHtml = '暂无对比记录';
+      let prevDeltaCls = '';
+      if (latest && yesterdayEntry && yesterdayEntry.date !== latest.date) {
+        const diff = +(latest.kg - yesterdayEntry.kg).toFixed(1);
+        prevDeltaCls = diff < 0 ? 'down' : diff > 0 ? 'up' : '';
+        const arrow = diff < 0 ? '↓ ' : diff > 0 ? '↑ +' : '持平 ';
+        prevDeltaHtml = `较该次 ${arrow}${diff === 0 ? '0.0' : Math.abs(diff).toFixed(1)} kg`;
+      }
+
+      const monthDiff = avg30 !== null && prevMonthRef ? +(avg30 - prevMonthRef).toFixed(1) : +(curKg - USER_PROFILE.startWeight).toFixed(1);
+      const monthDeltaCls = monthDiff < 0 ? 'down' : monthDiff > 0 ? 'up' : '';
+      const totalLost = +(USER_PROFILE.startWeight - curKg).toFixed(1);
+
+      wStatsEl.innerHTML = `
+        <div class="vital-stat-card">
+          <div class="vital-stat-label">最新标准晨重${latest ? ` (${latest.date.slice(5)})` : ''}</div>
+          <div class="vital-stat-val">${curKg.toFixed(1)} <small>kg</small></div>
+          <div class="vital-stat-delta ${toGoal <= 0 ? 'down' : ''}">${toGoal > 0 ? `距目标 80kg 差 ${toGoal}kg` : '🎉 已达成 80kg 阶段目标'}</div>
+        </div>
+        <div class="vital-stat-card">
+          <div class="vital-stat-label">${byDateMap.has(yesterdayStr) ? '前一天晨重' : prev ? `上次晨重 (${prev.date.slice(5)})` : '前一天晨重'}</div>
+          <div class="vital-stat-val">${yesterdayEntry ? yesterdayEntry.kg.toFixed(1) : '--'} <small>${yesterdayEntry ? 'kg' : ''}</small></div>
+          <div class="vital-stat-delta ${prevDeltaCls}">${prevDeltaHtml}</div>
+        </div>
+        <div class="vital-stat-card">
+          <div class="vital-stat-label">近一周平均</div>
+          <div class="vital-stat-val">${avg7 !== null ? avg7.toFixed(1) : curKg.toFixed(1)} <small>kg</small></div>
+          <div class="vital-stat-delta">近7天 ${last7.length || 1} 次均值 · 滤除水分波动</div>
+        </div>
+        <div class="vital-stat-card">
+          <div class="vital-stat-label">近一月平均</div>
+          <div class="vital-stat-val">${avg30 !== null ? avg30.toFixed(1) : curKg.toFixed(1)} <small>kg</small></div>
+          <div class="vital-stat-delta ${totalLost > 0 ? 'down' : monthDeltaCls}">较起点累计已减 ${totalLost.toFixed(1)} kg</div>
+        </div>
+      `;
+    }
+
+    if (wChartEl) {
+      const pointsSrc = weightChartMode === 'all' ? dailyWeights : dailyWeights.slice(-14);
+      wChartEl.innerHTML = `
+        <div class="trend-chart-head">
+          <span>📈 标准晨重趋势线（虚线为第一阶段目标 80.0 kg）</span>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="inv-mini-btn ${weightChartMode === 'recent' ? 'active' : ''}" id="wChartRecentBtn" style="${weightChartMode === 'recent' ? 'border-color:var(--brand);color:var(--brand);font-weight:600' : ''}">近14次</button>
+            <button type="button" class="inv-mini-btn ${weightChartMode === 'all' ? 'active' : ''}" id="wChartAllBtn" style="${weightChartMode === 'all' ? 'border-color:var(--brand);color:var(--brand);font-weight:600' : ''}">全部趋势</button>
+          </div>
+        </div>
+        ${buildSvgLineChart(pointsSrc.map((w) => ({ label: (w.date || '').slice(5), val: w.kg })), {
+          unit: 'kg',
+          refLine: 80.0,
+          refLabel: '目标 80.0kg',
+          refColor: '#2c6349',
+          lineColor: '#2c6349',
+          fillId: 'weightGrad',
+        })}
+      `;
+      if ($('wChartRecentBtn')) {
+        $('wChartRecentBtn').addEventListener('click', () => {
+          weightChartMode = 'recent';
+          renderLogs();
+        });
+      }
+      if ($('wChartAllBtn')) {
+        $('wChartAllBtn').addEventListener('click', () => {
+          weightChartMode = 'all';
+          renderLogs();
+        });
+      }
+    }
+
     if (wList) {
-      const sorted = [...state.weights].reverse().slice(0, 8);
+      const sorted = [...state.weights].reverse().slice(0, 15);
       wList.innerHTML = sorted
         .map(
           (w) => `
@@ -2403,17 +2840,84 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
               <div class="log-title">${w.date} ${w.standard ? '<span class="pill-tag green">标准晨重</span>' : '<span class="pill-tag orange">非标准</span>'}</div>
               <div class="log-sub">${escapeHtml(w.note || '')}</div>
             </div>
-            <div class="log-num">${Number(w.kg).toFixed(1)} kg</div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="log-num">${Number(w.kg).toFixed(1)} kg</div>
+              <button class="btn btn-danger-ghost btn-sm" data-del-weight="${w.id}">删</button>
+            </div>
           </div>`
         )
         .join('');
+      wList.querySelectorAll('[data-del-weight]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (state.weights.length <= 1) return showToast('至少保留 1 条基准体重记录');
+          state.weights = state.weights.filter((x) => x.id !== b.dataset.delWeight);
+          saveState();
+          renderAll();
+          showToast('已删除该条体重记录');
+        });
+      });
     }
 
-    // 血糖列表
+    // ==================== 血糖核心指标 + SVG 趋势图 ====================
+    const gStatsEl = $('glucoseSummaryStats');
+    const gChartEl = $('glucoseTrendChart');
     const gList = $('glucoseLogList');
+    const validGlucoses = state.glucoses.filter((g) => g && !isNaN(Number(g.value)));
+
+    if (gStatsEl) {
+      const latestG = validGlucoses[0];
+      const fastingList = validGlucoses.filter((g) => /空腹|餐前/.test(g.type || ''));
+      const postList = validGlucoses.filter((g) => /餐后|OGTT/i.test(g.type || ''));
+      const lowCount = validGlucoses.filter((g) => Number(g.value) < 3.9).length;
+      const avgG = (arr) => (arr.length ? +(arr.reduce((s, x) => s + Number(x.value), 0) / arr.length).toFixed(2) : null);
+      const fAvg = avgG(fastingList);
+      const pAvg = avgG(postList);
+
+      gStatsEl.innerHTML = `
+        <div class="vital-stat-card">
+          <div class="vital-stat-label">最近一次测量</div>
+          <div class="vital-stat-val" style="color:${latestG && latestG.value < 3.9 ? 'var(--danger)' : 'var(--ink-primary)'}">${latestG ? Number(latestG.value).toFixed(2) : '--'} <small>mmol/L</small></div>
+          <div class="vital-stat-delta">${latestG ? `${escapeHtml(latestG.type)} · ${escapeHtml(latestG.time.slice(5, 16))}` : '暂无记录'}</div>
+        </div>
+        <div class="vital-stat-card">
+          <div class="vital-stat-label">空腹/餐前均值</div>
+          <div class="vital-stat-val">${fAvg !== null ? fAvg.toFixed(2) : '--'} <small>${fAvg !== null ? 'mmol/L' : ''}</small></div>
+          <div class="vital-stat-delta down">参考理想区间 4.4 - 6.1</div>
+        </div>
+        <div class="vital-stat-card">
+          <div class="vital-stat-label">餐后均值 / 低糖警戒</div>
+          <div class="vital-stat-val">${pAvg !== null ? pAvg.toFixed(2) : '--'} <small>${pAvg !== null ? 'mmol/L' : ''}</small></div>
+          <div class="vital-stat-delta ${lowCount > 0 ? 'up' : 'down'}">历史 &lt;3.9 低血糖记录 ${lowCount} 次</div>
+        </div>
+      `;
+    }
+
+    if (gChartEl) {
+      const gChrono = [...validGlucoses].slice(0, 12).reverse();
+      gChartEl.innerHTML = `
+        <div class="trend-chart-head">
+          <span>🩸 近期血糖波动趋势（红色虚线为 3.9 mmol/L 防低血糖安全线）</span>
+        </div>
+        ${buildSvgLineChart(
+          gChrono.map((g) => ({
+            label: /^\d{4}-\d{2}-\d{2}/.test(g.time || '') ? g.time.slice(5, 10) : String(g.time || '').slice(0, 4),
+            val: +Number(g.value).toFixed(2),
+          })),
+          {
+            unit: 'mmol/L',
+            refLine: 3.9,
+            refLabel: '低糖线 3.9',
+            refColor: '#b83b33',
+            lineColor: '#c86239',
+            fillId: 'glucoseGrad',
+          }
+        )}
+      `;
+    }
+
     if (gList) {
-      gList.innerHTML = state.glucoses
-        .slice(0, 8)
+      gList.innerHTML = validGlucoses
+        .slice(0, 12)
         .map(
           (g) => `
           <div class="log-row">
@@ -2421,10 +2925,21 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
               <div class="log-title">${escapeHtml(g.type)} ${g.value < 3.9 ? '<span class="pill-tag red">偏低警戒</span>' : '<span class="pill-tag green">正常区间</span>'}</div>
               <div class="log-sub">${escapeHtml(g.time)} · ${escapeHtml(g.symptom || '')}</div>
             </div>
-            <div class="log-num" style="color:${g.value < 3.9 ? 'var(--danger)' : 'var(--brand)'}">${g.value} mmol/L</div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="log-num" style="color:${g.value < 3.9 ? 'var(--danger)' : 'var(--brand)'}">${g.value} mmol/L</div>
+              <button class="btn btn-danger-ghost btn-sm" data-del-glucose="${g.id}">删</button>
+            </div>
           </div>`
         )
         .join('');
+      gList.querySelectorAll('[data-del-glucose]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.glucoses = state.glucoses.filter((x) => x.id !== b.dataset.delGlucose);
+          saveState();
+          renderAll();
+          showToast('已删除该条血糖记录');
+        });
+      });
     }
   }
 
@@ -2619,7 +3134,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
         sendBtn.textContent = '识图中...';
         try {
           const visionRes = await callVisionAI(rawText, imgObj.dataUrl);
-          const parsed = applyAIActionBlock(visionRes?.text || '');
+          const parsed = applyAIActionBlock(visionRes?.text || '', rawText);
           finalReply = {
             text: parsed.cleanText || '已识别图片并同步处理。',
             tags: [...parsed.tags, visionRes?.label || visionCfg.label],
@@ -2639,7 +3154,7 @@ action 代码块格式如下（仅包含本次发生变动的字段）：
       sendBtn.textContent = '思考中...';
       try {
         const rawAI = await callExternalAI(rawText, 'chat');
-        const parsed = applyAIActionBlock(rawAI || '');
+        const parsed = applyAIActionBlock(rawAI || '', rawText);
         const providerTag = state.settings.provider === 'deepseek' ? 'DeepSeek AI' : 'Gemini AI';
         finalReply = {
           text: parsed.cleanText || '收到，已同步处理。',
